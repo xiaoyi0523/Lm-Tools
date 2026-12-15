@@ -1,8 +1,8 @@
 # mac-dock-preview：程序坞预览红线
 
-Kitty 的第九族「程序坞预览」（拍板页 `macos/build/research/dock-preview-2026-10-22/decisions.html`，17 项全部按推荐；
+Lm 的第九族「程序坞预览」（拍板页 `macos/build/research/dock-preview-2026-10-22/decisions.html`，17 项全部按推荐；
 0.7.0）：鼠标停在程序坞的 App 图标上，图标上方弹出它所有窗口的缩略图，点一张切过去、✕ 关掉。对标 wins.cool 的
-Dock Preview；开源的 DockDoor、AltTab 是 GPL，**只借做法、一行代码都不拷**。代码在 `KittyTools/DockPreview/`，设置页
+Dock Preview；开源的 DockDoor、AltTab 是 GPL，**只借做法、一行代码都不拷**。代码在 `LmTools/DockPreview/`，设置页
 `Settings/DockPreviewTab.swift`；长相和动效见 `mac-whisker/dock-preview.md`；本机实测和每批的做法在 PLAN §10「程序坞预览」。
 
 ## 1. 私有接口（`WindowServer.swift`，全仓库只有它碰）
@@ -88,7 +88,7 @@ Dock Preview；开源的 DockDoor、AltTab 是 GPL，**只借做法、一行代�
   不等「停多久再弹出」那一档。**切换器开着时不按鼠标位置收**（`fromSwitcher`，`check` 里跳过 keepsOpen），收起就收；它开着时
   程序坞的选中变化不理。点一张：先给系统切换器发一个带 ⌘ 的 Esc（取消它，松开 ⌘ 时不会再切一次 App），再切到那扇窗口。
 - 读不到那个列表（哪个系统版本改了结构）就一直不弹、不崩；设置页不提示（ponytail：按着 ⌘ 分不清「没按 Tab」和「读不到」）。
-  探针 `TEST_RUNNER_KITTY_SWITCHER_PROBE=1` 跑 `DockPreviewProbeTests/switcher()`：要人在场按 ⌘Tab，只读、打出读到的结构。
+  探针 `TEST_RUNNER_LM_SWITCHER_PROBE=1` 跑 `DockPreviewProbeTests/switcher()`：要人在场按 ⌘Tab，只读、打出读到的结构。
 
 ## 5¾. 点图标收起前台 App（issue #75，2026-12-08；12-09 加最小化和「有多扇窗口时」，`DockClick.swift`）
 - 设置 › 程序坞预览「点图标收起前台 App」（`Prefs.dockPreviewClickHide`，默认关）+「收起方式」（`Prefs.dockPreviewClickStyle`，
@@ -120,7 +120,7 @@ Dock Preview；开源的 DockDoor、AltTab 是 GPL，**只借做法、一行代�
   最坏是收了又被激活回来，等于没收。
 - 做什么（纯函数 `action` / `counts` / `onIcon` / `excluded`，单测锁住）：单击——有要还原的 → 还原；点之前在前台、屏上有窗口 → 收起；
   选「不收」时屏上不止一扇就照系统；双击第二下——接着第一下（收起 → 收剩下的，还原 → 还原）。别的照系统原样：带 ⌘⌥⌃⇧ 的、第一下不归我们管的双击、按住 ≥ 0.5 秒、按着挪了超过
-  4 点、点之前不在前台又没有要还原的、屏上没窗口又没有要还原的、当前窗口全屏（AX `AXFullScreen`）、Kitty 自己。图标靠
+  4 点、点之前不在前台又没有要还原的、屏上没窗口又没有要还原的、当前窗口全屏（AX `AXFullScreen`）、Lm 自己。图标靠
   `DockWatcher.current`，鼠标在它选中时读的框四周各放宽一个图标以内才算（防程序坞没清的旧选中；不再读程序坞，免得每点一下都跨进程）。
 - 悬停卡片不用管：点图标时卡片按 §5 照旧立刻收。
 
@@ -133,6 +133,6 @@ Dock Preview；开源的 DockDoor、AltTab 是 GPL，**只借做法、一行代�
 
 ## 7. 测试口径
 - 单测只测纯函数（`DockPreviewTests`）：并表、配编号、排法、选屏、`keepsOpen`、`Linger`、事件字节、缺接口的说法。
-- 按需探针 `TEST_RUNNER_KITTY_DOCK_PROBE=1`：`DockPreviewProbeTests/measure()`（只读：私有接口、程序坞结构、列 / 截的耗时）、
+- 按需探针 `TEST_RUNNER_LM_DOCK_PROBE=1`：`DockPreviewProbeTests/measure()`（只读：私有接口、程序坞结构、列 / 截的耗时）、
   `DockPreviewMemoryProbeTests/memory()`（**屏幕右上角有一块透明度 0.02 的面板约两秒**，不接鼠标）。
 - 截图自检 `SnapshotProbeTests/dockPreview()`；单测和探针**不切窗口、不关窗口、不挪鼠标**（停上去的手感、切窗口准不准只能手测）。

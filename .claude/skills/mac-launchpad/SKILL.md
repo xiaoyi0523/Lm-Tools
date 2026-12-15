@@ -1,6 +1,6 @@
 ---
 name: mac-launchpad
-description: 启动台（第八族）的行为红线速查：模型和不变式、App 目录、布局存哪、全屏面板、入口和互斥、触控板捏合、触发角、旧库导入、删 App、测试口径。改 KittyTools/Launchpad/** 或 Settings/LaunchpadTab.swift 前先读。
+description: 启动台（第八族）的行为红线速查：模型和不变式、App 目录、布局存哪、全屏面板、入口和互斥、触控板捏合、触发角、旧库导入、删 App、测试口径。改 LmTools/Launchpad/** 或 Settings/LaunchpadTab.swift 前先读。
 ---
 
 # mac-launchpad（速查）

@@ -1,8 +1,8 @@
 # mac-launchpad：启动台红线
 
-Kitty 的第八族「启动台」（SPEC 在 `macos/build/research/launchpad/SPEC.md`，0.6.0）：复刻 macOS 15 的全屏图标网格。
+Lm 的第八族「启动台」（SPEC 在 `macos/build/research/launchpad/SPEC.md`，0.6.0）：复刻 macOS 15 的全屏图标网格。
 **和现有的「启动器」（`Launcher/`，⌥Space 的搜索框）是两个东西**：名字、设置、快捷键都分开，不共用面板和入口。
-代码在 `KittyTools/Launchpad/`，设置页 `Settings/LaunchpadTab.swift`；长相和动效见 `mac-whisker/launchpad.md`。
+代码在 `LmTools/Launchpad/`，设置页 `Settings/LaunchpadTab.swift`；长相和动效见 `mac-whisker/launchpad.md`。
 
 ## 1. 模型（纯函数，全部单测）
 - `LaunchpadLayout`：页数组 → 格子数组 → App（`bundleID` 优先，没有就按解开链接后的路径）或文件夹（名字 + 内部的页）。
@@ -30,7 +30,7 @@ Kitty 的第八族「启动台」（SPEC 在 `macos/build/research/launchpad/SPE
   （带着进抖动的动画换会淡出淡入，进出编辑闪一下；改了这里跑屏上实录自检）。
   量图标位置的单测：主网格量 NSImageView，文件夹里按像素看。屏外的 `cacheDisplay` 画不出动画中途的变换和离场视图的层次，
   要看真动画只能屏上录（ScreenCaptureKit 只录那一个窗口；屏外窗口录不到，报 -3811），先问用户：按需的 `LaunchpadAnimationLiveTests`
-  （`TEST_RUNNER_KITTY_LIVE_LAUNCHPAD_ANIM=<目录>`，命令在 AGENTS.md）录开关文件夹、进出抖动、让位，查开关有中间帧、进出抖动不闪。
+  （`TEST_RUNNER_LM_LIVE_LAUNCHPAD_ANIM=<目录>`，命令在 AGENTS.md）录开关文件夹、进出抖动、让位，查开关有中间帧、进出抖动不闪。
 - **拖动的「挪 / 松手」在 LaunchpadView 最外层另收一份**（`simultaneousGesture`）：格子只负责按下。拖出文件夹时文件夹那块界面收完会被拆掉，
   挂在格子上的手势跟着被取消、松手收不到（同 G30）；最外层一直在。两份都喂进去没关系（同一个指针位置；松手第二次进来时已经没有拖动）。
   单测 `LaunchpadInteractTests.realDragOutOfAFolderStillDrops` 拆掉最外层那份就红。
@@ -154,7 +154,7 @@ Kitty 的第八族「启动台」（SPEC 在 `macos/build/research/launchpad/SPE
   四指认 4 指及以上（同系统的「应用程序」；2026-10-19 前是正好 4 指，真机日志里捏的时候常常多碰到一根、捏到一半就断），五指认 5 指及以上（和四指的横扫 / 上推完全错开）；
   跟着的时候手指数在认的范围里跳（4 → 5 → 4）接着跟：按现在的进度换成这几根手指的起点，进度不跳，少到不认了才是松手；关闭 = 不注册回调。手指数和灵敏度一样进 `start` 的「没变就不动」判断（G8）。
   设置页那一组的页脚写清怎么认：系统的捏合手势开着时（27 是「App」或「显示桌面」任一行）让给系统，关掉后自己读触控板，唤醒后自己接上（不用像同类那样给「唤醒后重启」的开关）。
-- 功能开着、框架能用就注册回调，**不看系统手势开没开**（2026-10-19：原来系统的开着就不注册，系统设置改了我们收不到——Kitty 启动时系统的开着、
+- 功能开着、框架能用就注册回调，**不看系统手势开没开**（2026-10-19：原来系统的开着就不注册，系统设置改了我们收不到——Lm 启动时系统的开着、
   之后用户关掉，捏合一直没反应，要开一次设置页才接上）；**识别到之后先问 `canOpen()`**（状态屏 / 截图 / 录屏 / 录快捷键时不打开），再读系统手势（开着就不打开）；
   关掉时注销 + `MTDeviceStop`。
 - 识别器是纯状态机，单测喂造好的帧序列。**跟手**（2026-10-19，拍板页 `build/research/launchpad/GESTURE.md` A，数都在 `PinchRecognizer`）：
@@ -172,8 +172,8 @@ Kitty 的第八族「启动台」（SPEC 在 `macos/build/research/launchpad/SPE
   `onResignKey` 比 `panel === self.panel`、`onOpenApp` 比 `model === self.model`，不然旧面板 orderOut 失去 key、或在旧面板上按 ↩，
   会把新开的那块当成「别的 App 到前台」收掉。拆模型按收起那一刻取的那个（`finishClose(_:model:)`，G20）。
   `Launchpad.release` 是松手之后走到哪的纯函数（四种：走完 / 退回 × 捏合 / 张开），单测锁住。**单测里不注册回调、不读真触点**；「真的读得到」是按需探针
-  `TEST_RUNNER_KITTY_LIVE_TOUCH=1`（真的注册回调、读这台机器的触控板；跑的时候放四根手指捏一下；测试进程里读到的键是
-  `KITTY_LIVE_TOUCH`——xcodebuild 去掉 `TEST_RUNNER_` 前缀，G16）。
+  `TEST_RUNNER_LM_LIVE_TOUCH=1`（真的注册回调、读这台机器的触控板；跑的时候放四根手指捏一下；测试进程里读到的键是
+  `LM_LIVE_TOUCH`——xcodebuild 去掉 `TEST_RUNNER_` 前缀，G16）。
 - 系统的应用程序捏合开没开（`TrackpadSystemGesture`）：**macOS 26 只读 `com.apple.dock` 的 `showSpotlightGestureEnabled`，没存过默认开**。
   26 的旧四指 / 五指键不再决定这个手势，`showDesktopGestureEnabled` 只管原生「显示桌面」，不能拿它当应用程序开关。
   其他版本沿用 `com.apple.AppleMultitouchTrackpad`（蓝牙触控板是 `com.apple.driver.AppleBluetoothMultitouch.trackpad`）的
@@ -214,7 +214,7 @@ Kitty 的第八族「启动台」（SPEC 在 `macos/build/research/launchpad/SPE
 ## 9. 测试口径
 - 布局纯函数、默认排法、旧库导入、识别器、搜索（中文 / 拼音 / 首字母）、键盘导航（到页边翻页）、删 App 的判断、
   系统手势开关的读法（注入的 UserDefaults）、面板在屏外建出来不当 key、点空白收起的判定，全部单测。
-- 随机操作测试：`TEST_RUNNER_KITTY_LAUNCHPAD_FUZZ=<步数>`（种子 `TEST_RUNNER_KITTY_LAUNCHPAD_FUZZ_SEED`；测试进程里读 `KITTY_…`），
+- 随机操作测试：`TEST_RUNNER_LM_LAUNCHPAD_FUZZ=<步数>`（种子 `TEST_RUNNER_LM_LAUNCHPAD_FUZZ_SEED`；测试进程里读 `LM_…`），
   每步查 §1 的不变式，挪动还查「源页和目标页之间的那几页不变」（页边界）；过 model 的那一层走合成那一支（`armCombineForTesting`）。
 - 真的 SwiftUI 手势：屏外 `NSWindow` + `NSHostingView`（宿主 `acceptsFirstMouse`），**进程内** `window.sendEvent(NSEvent.mouseEvent(…))`
   ——不发系统事件、不 makeKey、不动用户的鼠标（`LaunchpadRecheckTests.realGestureClickOpensAndDragReorders`，G29）。
