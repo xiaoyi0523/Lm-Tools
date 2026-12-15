@@ -1,0 +1,839 @@
+// 程序坞预览（第九族）的纯函数：两张窗口表怎么并、编号怎么配、坐标换算、缩略图尺寸、全透明判断、缩略图缓存（新鲜的不再截）、
+// 「当 key」事件的字节；关掉功能时面板放掉（只建不显示）；停多久再弹出（2026-11-06）的档位和设置页的写法；
+// 点图标收起前台 App（issue #75）哪一下收、哪一下还原、哪一下照系统原样；
+// 程序坞右边最小化的那一格配哪扇窗口、认不认同一格（2026-12-09）；面板装不下内容时贴哪边（2026-12-10，屏外画一张）。
+
+import AppKit
+import ApplicationServices
+import SwiftUI
+import Testing
+
+@testable import LmTools
+
+@MainActor
+struct DockPreviewTests {
+  private typealias AXEntry = DockWindows.AXEntry
+  private typealias ServerEntry = DockWindows.ServerEntry
+
+  private func ax(
+    _ id: CGWindowID?, _ title: String = "窗口", subrole: String = kAXStandardWindowSubrole,
+    minimized: Bool = false, frame: CGRect = CGRect(x: 0, y: 0, width: 800, height: 600)
+  ) -> AXEntry {
+    AXEntry(id: id, title: title, subrole: subrole, minimized: minimized, frame: frame)
+  }
+
+  private func server(
+    _ id: CGWindowID, _ title: String = "窗口", layer: Int = 0, alpha: Double = 1,
+    frame: CGRect = CGRect(x: 0, y: 0, width: 800, height: 600),
+    place: WindowServer.Place? = .other, pid: pid_t = 0, onScreen: Bool = false
+  ) -> ServerEntry {
+    ServerEntry(
+      id: id, title: title, layer: layer, alpha: alpha, frame: frame, place: place, pid: pid,
+      onScreen: onScreen)
+  }
+
+  @Test func mergeKeepsNormalWindowsInOpeningOrderMinimizedLast() {
+    let windows = DockWindows.merge(
+      ax: [
+        ax(30, "三", minimized: true),
+        ax(20, "二"),
+        ax(10, "一"),
+        ax(40, "面板", subrole: kAXFloatingWindowSubrole),
+        ax(50, "太小", frame: CGRect(x: 0, y: 0, width: 300, height: 90)),
+        ax(nil, "没编号"),
+        ax(60, "对话框", subrole: kAXDialogSubrole),
+      ],
+      server: [], appHidden: false)
+    #expect(windows.map(\.id) == [10, 20, 60, 30])
+    #expect(windows.map(\.state) == [.shown, .shown, .shown, .minimized])
+    #expect(windows.first?.size == CGSize(width: 800, height: 600))
+  }
+
+  @Test func mergeMarksHiddenAppButKeepsMinimized() {
+    let windows = DockWindows.merge(
+      ax: [ax(1), ax(2, minimized: true)], server: [], appHidden: true)
+    #expect(windows.map(\.state) == [.hidden, .minimized])
+  }
+
+  @Test func mergeAddsOnlyWindowsOnOtherDesktops() {
+    let windows = DockWindows.merge(
+      ax: [ax(5)],
+      server: [
+        server(5),  // 辅助功能里已经有了
+        server(7, "别的桌面"),
+        server(8, "关了还留着", place: .nowhere),
+        server(9, "当前桌面上的小东西", place: .current),
+        server(11, "菜单", layer: 101),
+        server(12, "透明", alpha: 0),
+        server(13, "太小", frame: CGRect(x: 0, y: 0, width: 50, height: 50)),
+        server(14, "不知道在哪", place: nil),
+        server(3, "更早打开的"),
+      ],
+      appHidden: false)
+    #expect(windows.map(\.id) == [3, 5, 7])
+    #expect(windows.map(\.state) == [.elsewhere, .shown, .elsewhere])
+    #expect(windows.last?.title == "别的桌面")
+  }
+
+  @Test func resolveIDsMatchesByTitleAndFrameOnlyWhenUnique() {
+    let frame = CGRect(x: 10, y: 20, width: 800, height: 600)
+    let other = CGRect(x: 300, y: 20, width: 800, height: 600)
+    let ids = DockWindows.resolveIDs(
+      [
+        ax(99, "有编号", frame: frame),
+        ax(nil, "文稿", frame: frame),
+        ax(nil, "同名同位置", frame: other),
+        ax(nil, "配不上", frame: frame),
+        ax(nil, "被认走了", frame: frame),
+      ],
+      server: [
+        server(1, "文稿", frame: frame.offsetBy(dx: 0.4, dy: 0)),
+        server(2, "同名同位置", frame: other),
+        server(3, "同名同位置", frame: other),
+        server(4, "配不上", frame: frame.offsetBy(dx: 5, dy: 0)),
+        server(99, "被认走了", frame: frame),
+        server(6, "文稿", layer: 3, frame: frame),
+      ])
+    #expect(ids == [99, 1, nil, nil, nil])
+  }
+
+  /// 程序坞右边最小化的那一格（2026-12-09）：按全表里的名字配，只认不在屏上、在当前桌面（或不知道在哪）、普通层级、不太小的
+  @Test func minimizedCellMatchesByServerName() {
+    let candidates = DockWindows.minimizedCandidates(
+      "New Tab",
+      in: [
+        server(1, "New Tab", place: .current, pid: 10),
+        server(2, "New Tab", place: .current, pid: 11, onScreen: true),  // 正显示着
+        server(3, "New Tab", place: .other, pid: 12),  // 别的桌面上
+        server(4, "New Tab", place: .nowhere, pid: 13),  // 关了还留着
+        server(5, "New Tab", layer: 3, place: .current, pid: 14),
+        server(6, "New Tab", frame: CGRect(x: 0, y: 0, width: 300, height: 60), place: .current),
+        server(7, "New Tab - Google Chrome", place: .current, pid: 15),
+        server(8, "New Tab", place: nil, pid: 16),  // 查桌面的接口不在
+      ])
+    #expect(candidates.map(\.id) == [1, 8])
+    #expect(candidates.map(\.pid) == [10, 16])
+    // 没有屏幕录制授权时全表里的名字都是空的：空标题什么都不配
+    #expect(DockWindows.minimizedCandidates("", in: [server(1, "", place: .current)]).isEmpty)
+  }
+
+  /// 同名的几扇里挑辅助功能列出来真是最小化的那一扇（微信：同名还有一扇没上屏、辅助功能里没有的小窗口，2026-12-09）
+  @Test func minimizedWindowPicksTheOneReallyMinimized() {
+    var asked: [pid_t] = []
+    func pick(_ candidates: [ServerEntry], _ minimized: [pid_t: Set<CGWindowID>]) -> CGWindowID? {
+      DockWindows.minimizedWindow(among: candidates) { pid in
+        asked.append(pid)
+        return minimized[pid] ?? []
+      }?.id
+    }
+    // 只有一扇：不列（调用方列那个 App 时核对）
+    #expect(pick([server(1, pid: 10)], [:]) == 1)
+    #expect(asked.isEmpty)
+    // 微信：主窗口最小化了，同名的小窗口辅助功能里没有
+    #expect(pick([server(77526, pid: 10), server(77512, pid: 10)], [10: [77526]]) == 77526)
+    #expect(asked == [10])  // 同一个 App 只列一次
+    // 两个 App 各有一扇同名的，只有一扇真最小化
+    #expect(pick([server(1, pid: 10), server(2, pid: 11)], [11: [2]]) == 2)
+    // 两扇都真最小化（同一个 App 最小化了两扇同名的）：分不清，不弹
+    #expect(pick([server(1, pid: 10), server(2, pid: 10)], [10: [1, 2]]) == nil)
+    #expect(pick([], [:]) == nil)
+  }
+
+  /// 认「是不是同一格」：App 图标按它指向的 App，最小化的那一格按标题，位置不算
+  @Test func dockItemIdentity() {
+    let url = URL(fileURLWithPath: "/Applications/Safari.app")
+    let app = DockWatcher.Item(title: "Safari", bundleURL: url, frame: .zero, element: nil)
+    let moved = DockWatcher.Item(
+      title: "Safari", bundleURL: url, frame: CGRect(x: 5, y: 0, width: 60, height: 70),
+      element: nil)
+    let cell = DockWatcher.Item(
+      title: "Safari", bundleURL: nil, frame: .zero, element: nil, minimizedWindow: true)
+    #expect(app.identity == moved.identity)
+    #expect(app.identity != cell.identity)
+    #expect(app != cell)
+    #expect(DockWatcher.Item(title: "", bundleURL: nil, frame: .zero, element: nil).identity == nil)
+  }
+
+  @Test func axFrameFlipsToAppKitCoordinates() {
+    let frame = DockWatcher.appKitFrame(
+      origin: CGPoint(x: 100, y: 1050), size: CGSize(width: 60, height: 70), primaryHeight: 1117)
+    #expect(frame == CGRect(x: 100, y: -3, width: 60, height: 70))
+  }
+
+  @Test func fittedNeverUpscalesAndKeepsRatio() {
+    let box = CGSize(width: 520, height: 280)
+    #expect(
+      WindowShots.fitted(CGSize(width: 1710, height: 991), in: box)
+        == CGSize(width: 483, height: 280))
+    #expect(
+      WindowShots.fitted(CGSize(width: 3000, height: 400), in: box)
+        == CGSize(width: 520, height: 69))
+    #expect(
+      WindowShots.fitted(CGSize(width: 200, height: 100), in: box)
+        == CGSize(width: 200, height: 100))
+    #expect(
+      WindowShots.fitted(CGSize(width: 100_000, height: 1), in: box)
+        == CGSize(width: 520, height: 1))
+    #expect(WindowShots.fitted(.zero, in: box) == .zero)
+  }
+
+  @Test func scaledShrinksAndBlankDetectsTransparency() throws {
+    func image(width: Int, height: Int, opaque: Bool) throws -> CGImage {
+      let context = try #require(
+        CGContext(
+          data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+          space: CGColorSpaceCreateDeviceRGB(),
+          bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue))
+      if opaque {
+        context.setFillColor(CGColor(red: 0.2, green: 0.4, blue: 0.6, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+      }
+      return try #require(context.makeImage())
+    }
+    let big = try image(width: 1600, height: 1000, opaque: true)
+    let small = try #require(WindowShots.scaled(big, toFit: CGSize(width: 520, height: 280)))
+    #expect(small.width == 448 && small.height == 280)
+    #expect(!WindowShots.isBlank(small))
+    #expect(WindowShots.isBlank(try image(width: 300, height: 200, opaque: false)))
+    let gray = try #require(
+      CGContext(
+        data: nil, width: 1200, height: 800, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue
+      )?.makeImage())
+    let shrunk = try #require(
+      WindowShots.scaled(gray, toFit: CGSize(width: 520, height: 280)), "灰度图也缩得了（换成 sRGB 画）")
+    #expect(shrunk.width == 420 && shrunk.height == 280)
+    let tiny = try image(width: 100, height: 50, opaque: true)
+    #expect(WindowShots.scaled(tiny, toFit: CGSize(width: 520, height: 280)) === tiny)
+  }
+
+  @Test func cacheEvictsLeastRecentlyUsed() throws {
+    let context = try #require(
+      CGContext(
+        data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue))
+    let image = try #require(context.makeImage())
+    let shots = WindowShots()
+    func window(_ id: CGWindowID) -> DockWindow {
+      DockWindow(id: id, title: "文稿", state: .shown, size: CGSize(width: 800, height: 600))
+    }
+    let box = CGSize(width: 520, height: 280)
+    for id in CGWindowID(1)...40 { shots.remember(image, for: window(id), box: box) }
+    // 上限 32：最久没用的 1...8 被挤掉
+    #expect((1...8).allSatisfy { shots.cached(CGWindowID($0)) == nil })
+    // 把 9...16 取一遍（算最近用过），再放 8 张新的：挤掉的该是没再碰过的 17...24，不是 9...16
+    #expect((9...16).allSatisfy { shots.cached(CGWindowID($0)) != nil })
+    for id in CGWindowID(41)...48 { shots.remember(image, for: window(id), box: box) }
+    #expect((9...16).allSatisfy { shots.cached(CGWindowID($0)) != nil })
+    #expect((17...24).allSatisfy { shots.cached(CGWindowID($0)) == nil })
+    shots.clear()
+    #expect(shots.cached(48) == nil)
+    // 纯函数：挪队尾、超上限从队头丢
+    #expect(WindowShots.touched([1, 2, 3], 1) == [2, 3, 1])
+    #expect(WindowShots.touched([1, 2, 3], 4) == [1, 2, 3, 4])
+    let evicted = WindowShots.evicting([1, 2, 3], adding: 1, capacity: 3)
+    #expect(evicted.order == [2, 3, 1] && evicted.evicted.isEmpty)
+    let overflow = WindowShots.evicting([1, 2, 3], adding: 4, capacity: 3)
+    #expect(overflow.order == [2, 3, 4] && overflow.evicted == [1])
+  }
+
+  /// 程序坞附近那一条（体检只在鼠标进这一条时跑）：在下面 / 左 / 右、自动隐藏、多屏
+  @Test func nearDockBandsCoverDockAndApproach() {
+    let frame = CGRect(x: 0, y: 0, width: 1600, height: 1000)
+    // 程序坞在下面、高 70（visible 从 70 起）：附近 = 底下 70 + 外扩 56
+    let bottom = DockPreviewLayout.dockBands(
+      screens: [(frame: frame, visible: CGRect(x: 0, y: 70, width: 1600, height: 930))],
+      edge: .bottom)
+    #expect(DockPreviewLayout.nearDock(CGPoint(x: 800, y: 2), bands: bottom))
+    #expect(DockPreviewLayout.nearDock(CGPoint(x: 800, y: 120), bands: bottom))
+    #expect(!DockPreviewLayout.nearDock(CGPoint(x: 800, y: 200), bands: bottom))
+    // 自动隐藏（visible 和 frame 一样）：贴边触发区和走近的 56 点都算附近，再往里不算
+    let hidden = DockPreviewLayout.dockBands(screens: [(frame: frame, visible: frame)], edge: .bottom)
+    #expect(DockPreviewLayout.nearDock(CGPoint(x: 800, y: 1), bands: hidden))
+    #expect(DockPreviewLayout.nearDock(CGPoint(x: 800, y: 50), bands: hidden))
+    #expect(!DockPreviewLayout.nearDock(CGPoint(x: 800, y: 80), bands: hidden))
+    // 左边宽 60、右边宽 60
+    let left = DockPreviewLayout.dockBands(
+      screens: [(frame: frame, visible: CGRect(x: 60, y: 0, width: 1540, height: 1000))],
+      edge: .left)
+    #expect(DockPreviewLayout.nearDock(CGPoint(x: 100, y: 500), bands: left))
+    #expect(!DockPreviewLayout.nearDock(CGPoint(x: 200, y: 500), bands: left))
+    let right = DockPreviewLayout.dockBands(
+      screens: [(frame: frame, visible: CGRect(x: 0, y: 0, width: 1540, height: 1000))],
+      edge: .right)
+    #expect(DockPreviewLayout.nearDock(CGPoint(x: 1500, y: 500), bands: right))
+    #expect(!DockPreviewLayout.nearDock(CGPoint(x: 1400, y: 500), bands: right))
+    // 多屏：第二块屏的底边也算附近（多醒一次无妨），两块屏中间不算
+    let second = CGRect(x: 1600, y: 0, width: 1600, height: 1000)
+    let both = DockPreviewLayout.dockBands(
+      screens: [(frame: frame, visible: frame), (frame: second, visible: second)], edge: .bottom)
+    #expect(DockPreviewLayout.nearDock(CGPoint(x: 2400, y: 10), bands: both))
+    #expect(!DockPreviewLayout.nearDock(CGPoint(x: 2400, y: 500), bands: both))
+    // 贴边判断（程序坞换边后重算 bands 的信号）：四条边都算，屏中间和屏外不算
+    #expect(DockPreviewLayout.touchesScreenEdge(CGPoint(x: 800, y: 0), frames: [frame]))
+    #expect(DockPreviewLayout.touchesScreenEdge(CGPoint(x: 0, y: 500), frames: [frame]))
+    #expect(DockPreviewLayout.touchesScreenEdge(CGPoint(x: 1599, y: 500), frames: [frame]))
+    #expect(!DockPreviewLayout.touchesScreenEdge(CGPoint(x: 800, y: 500), frames: [frame]))
+    #expect(!DockPreviewLayout.touchesScreenEdge(CGPoint(x: 800, y: -5), frames: [frame]))
+  }
+
+  /// 来回划过同一个 App（第三轮体检 P5）：2 秒内截过、标题大小没变、框不比上次大的直接用，不再截
+  @Test func freshShotIsReusedForAFewSeconds() throws {
+    let context = try #require(
+      CGContext(
+        data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue))
+    let image = try #require(context.makeImage())
+    let shots = WindowShots()
+    let window = DockWindow(
+      id: 7, title: "文稿", state: .shown, size: CGSize(width: 800, height: 600))
+    let box = CGSize(width: 520, height: 280)
+    shots.remember(image, for: window, box: box, at: 100)
+    #expect(shots.fresh(window, maxPixels: box, now: 101.9) === image)
+    #expect(shots.fresh(window, maxPixels: CGSize(width: 260, height: 140), now: 101) === image)
+    #expect(
+      shots.fresh(window, maxPixels: CGSize(width: 1040, height: 280), now: 101) == nil, "框变大了")
+    #expect(shots.fresh(window, maxPixels: box, now: 100 + WindowShots.freshness) == nil, "过时了")
+    let renamed = DockWindow(id: 7, title: "文稿 2", state: .shown, size: window.size)
+    let resized = DockWindow(
+      id: 7, title: "文稿", state: .shown, size: CGSize(width: 900, height: 600))
+    #expect(shots.fresh(renamed, maxPixels: box, now: 101) == nil)
+    #expect(shots.fresh(resized, maxPixels: box, now: 101) == nil)
+    #expect(shots.cached(7) === image, "不新鲜的照样先顶上")
+  }
+
+  /// 关掉程序坞预览（R10）：弹过的面板跟着放掉，不留到退出
+  @Test func showDelayFollowsTheSetting() {
+    // 默认 0.4 秒；四档照用；没存过（integer 读出 0）、认不出的值都按 0.4 秒
+    #expect(Prefs.defaults[Prefs.dockPreviewDelay] as? Int == 400)
+    #expect(DockPreview.showDelay(200) == .milliseconds(200))
+    #expect(DockPreview.showDelay(1000) == .milliseconds(1000))
+    #expect(DockPreview.showDelay(0) == .milliseconds(400))
+    #expect(DockPreview.showDelay(5000) == .milliseconds(400))
+    #expect(
+      Prefs.dockPreviewDelayChoices.map(DockPreviewTab.title) == ["0.2 秒", "0.4 秒", "0.7 秒", "1 秒"])
+  }
+
+  @Test func switcherPanelSitsCenteredAboveTheSwitcher() {
+    // ⌘Tab 切换器那一排在屏幕中间（拍板 C5）：面板对着它居中，底边在它上面 12 点；默认开
+    let list = CGRect(x: 500, y: 400, width: 600, height: 120)
+    let screen = CGRect(x: 0, y: 0, width: 1600, height: 1000)
+    let anchor = DockPreviewLayout.switcherAnchor(list)
+    let panel = CGSize(width: 300, height: 200)
+    let origin = DockPreviewLayout.origin(
+      panel: panel, item: anchor, edge: .bottom, screen: screen, visible: screen)
+    #expect(origin.y == list.maxY + DockPreviewLayout.switcherGap)
+    #expect(origin.x + panel.width / 2 == list.midX)
+    // 能用的高是切换器上面到屏幕顶（留边）
+    let room = DockPreviewLayout.room(item: anchor, edge: .bottom, screen: screen, visible: screen)
+    #expect(
+      room.across
+        == screen.maxY - DockPreviewLayout.screenInset - list.maxY - DockPreviewLayout.switcherGap)
+    #expect(Prefs.defaults[Prefs.dockPreviewCmdTab] as? Bool == true)
+  }
+
+  @Test func switcherTitleMatchesBundleNames() {
+    // macOS 27 上 ⌘Tab 切换器的项没有 AXURL、只有标题（2026-11-06 探针：「DingTalk」「WeChat」，界面上叫钉钉、微信）：
+    // 显示名、CFBundleDisplayName、CFBundleName、.app 文件名都拿来配，空的不算
+    let names = DockPreview.names(
+      localizedName: "钉钉", info: ["CFBundleName": "DingTalk", "CFBundleDisplayName": ""],
+      url: URL(fileURLWithPath: "/Applications/DingTalk.app"))
+    #expect(names == ["钉钉", "DingTalk", "DingTalk"])
+    #expect(names.contains("DingTalk") && !names.contains(""))
+    #expect(
+      DockPreview.names(
+        localizedName: nil, info: nil, url: URL(fileURLWithPath: "/A/WPS Office.app"))
+        == ["WPS Office"])
+  }
+
+  @Test func stopReleasesThePanel() {
+    let preview = DockPreview()
+    weak var panel: NSPanel?
+    autoreleasepool { panel = preview.makePanel() }
+    #expect(panel != nil)
+    autoreleasepool { preview.stop() }
+    #expect(panel == nil)
+  }
+
+  @Test func keyWindowEventLayout() {
+    let event = WindowServer.keyWindowEvent(0x0102_0304)
+    #expect(event.count == 0x100, "缓冲区比记录多出一截、全清零：系统编码时会读过记录末尾")
+    #expect(event[0x04] == 0xf8)
+    #expect(event[0x08] == 0x01, "只发按下：一对按下 + 松开会在目标 App 里点出一次真的点击")
+    let point = event[0x20..<0x30].withUnsafeBytes {
+      (
+        $0.loadUnaligned(fromByteOffset: 0, as: Double.self),
+        $0.loadUnaligned(fromByteOffset: 8, as: Double.self)
+      )
+    }
+    #expect(point == (300_000, 300_000), "点在窗口右下方很远：不填 NaN，也不贴着窗口边")
+    #expect(event[0x3a] == 0x10)
+    #expect(Array(event[0x3c..<0x40]) == [0x04, 0x03, 0x02, 0x01])
+    let set: Set<Int> = Set([0x04, 0x08, 0x3a]).union(0x20..<0x30).union(0x3c..<0x40)
+    #expect(event.indices.filter { !set.contains($0) }.allSatisfy { event[$0] == 0 })
+  }
+
+  @Test func placeFromSpaceCounts() {
+    #expect(WindowServer.place(current: 1, all: 1) == .current)
+    #expect(WindowServer.place(current: 0, all: 1) == .other)
+    #expect(WindowServer.place(current: 0, all: 0) == .nowhere)
+  }
+
+  @Test func mergeDropsDuplicateIDsAndSheetsOnOtherDesktops() {
+    let document = CGRect(x: 100, y: 100, width: 900, height: 700)
+    let windows = DockWindows.merge(
+      ax: [ax(4, "一"), ax(4, "同号的另一扇")],
+      server: [
+        server(20, "文稿", frame: document),
+        server(21, "", frame: CGRect(x: 300, y: 130, width: 500, height: 300)),  // 贴在文稿上的表单
+        server(22, "小窗口", frame: CGRect(x: 300, y: 130, width: 500, height: 300)),
+        server(23, "", frame: CGRect(x: 2000, y: 100, width: 400, height: 300)),  // 没标题、不套在谁里面
+      ],
+      appHidden: false)
+    #expect(windows.map(\.id) == [4, 20, 22, 23])
+    #expect(windows.first?.title == "一")
+  }
+
+  @Test func mergeDropsFlatStripsAttachedToATallerWindowElsewhere() {
+    // 2026-11-06 用户报：别的桌面上全屏的 Chrome，主窗口 1760 × 868，另有两扇没标题的扁条伸出它的上沿、只部分重叠
+    let main = CGRect(x: 0, y: 0, width: 1760, height: 868)
+    let windows = DockWindows.merge(
+      ax: [],
+      server: [
+        server(30, "LINUX DO - Google Chrome", frame: main),
+        server(31, "", frame: CGRect(x: 126, y: 790, width: 1508, height: 178)),
+        server(32, "", frame: CGRect(x: 0, y: 800, width: 1760, height: 166)),
+        // 贴着主窗口下沿的扁条（贴边也算搭上）
+        server(33, "", frame: CGRect(x: 0, y: -150, width: 1760, height: 150)),
+        // 有标题的扁窗口、离得远的扁条、不扁的没标题窗口：照列
+        server(34, "下载", frame: CGRect(x: 0, y: 800, width: 1600, height: 160)),
+        server(35, "", frame: CGRect(x: 3000, y: 0, width: 1600, height: 160)),
+        server(36, "", frame: CGRect(x: 1500, y: 600, width: 500, height: 400)),
+      ],
+      appHidden: false)
+    #expect(windows.map(\.id) == [30, 34, 35, 36])
+  }
+
+  // MARK: 面板的排法（DockPreviewLayout）
+
+  private let page = CGSize(width: 1600, height: 1000)
+
+  @Test func thumbKeepsRatioWithinWidthBounds() {
+    #expect(DockPreviewLayout.thumb(for: page, height: 140) == CGSize(width: 224, height: 140))
+    #expect(
+      DockPreviewLayout.thumb(for: CGSize(width: 3000, height: 600), height: 140).width == 260,
+      "很宽的窗口夹到 260")
+    #expect(
+      DockPreviewLayout.thumb(for: CGSize(width: 300, height: 1200), height: 140).width == 80,
+      "很瘦的夹到 80")
+    #expect(
+      DockPreviewLayout.thumb(for: CGSize(width: 3000, height: 600), height: 90).width == 167,
+      "缩小时上下限跟着等比缩")
+  }
+
+  @Test func planFitsInOneRowAtFullSize() {
+    let plan = DockPreviewLayout.plan(
+      [page, CGSize(width: 800, height: 800)], edge: .bottom, along: 1500, across: 800)
+    #expect(plan.thumbs == [CGSize(width: 224, height: 140), CGSize(width: 140, height: 140)])
+    #expect(plan.lines == [0..<2])
+    // 两张卡：(224 + 12) + (140 + 12) + 间距 4；高 140 + 4 + 15 + 12；再加面板四周 10、顶上一行 26
+    #expect(plan.content == CGSize(width: 392, height: 171))
+    #expect(plan.panel == CGSize(width: 412, height: 217))
+    let compact = DockPreviewLayout.plan(
+      [page], edge: .bottom, along: 1500, across: 800, compact: true)
+    #expect(compact.thumbs == [DockPreviewLayout.compactThumb], "没有屏幕录制授权：图标位，不按窗口比例")
+    #expect(
+      compact.panel == CGSize(width: 172, height: 107 + 26 + 20 + DockPreviewLayout.noteHeight))
+  }
+
+  @Test func planShrinksBeforeWrapping() {
+    // 一排 6 张放进 1200：缩到高 113（宽 181）正好放下（1198），再高一点就放不下
+    let plan = DockPreviewLayout.plan(
+      Array(repeating: page, count: 6), edge: .bottom, along: 1200, across: 800)
+    #expect(plan.thumbs[0] == CGSize(width: 181, height: 113))
+    #expect(plan.lines == [0..<6])
+    #expect(plan.panel.width == 1198)
+  }
+
+  @Test func planWrapsIntoLinesAndDropsWhatDoesNotFit() {
+    // 缩到下限 90 还放不下：每排 7 张（156 × 7 + 4 × 6 = 1116 ≤ 1180），20 张排 3 排
+    let many = Array(repeating: page, count: 20)
+    let plan = DockPreviewLayout.plan(many, edge: .bottom, along: 1200, across: 900)
+    #expect(plan.thumbs.count == 20 && plan.thumbs[0] == CGSize(width: 144, height: 90))
+    #expect(plan.lines == [0..<7, 7..<14, 14..<20])
+    #expect(plan.content == CGSize(width: 1116, height: 121 * 3 + 8))
+    #expect(plan.panel == CGSize(width: 1136, height: 371 + 26 + 20))
+    // 往屏幕里只放得下两排：第三排那 6 扇不列
+    let short = DockPreviewLayout.plan(many, edge: .bottom, along: 1200, across: 300)
+    #expect(short.lines == [0..<7, 7..<14])
+    #expect(short.thumbs.count == 14)
+    #expect(short.panel.height <= 300)
+    // 一张都放不下也自己占一排，不会死循环
+    let narrow = DockPreviewLayout.plan(
+      [page, page], edge: .bottom, along: 50, across: 900)
+    #expect(narrow.lines == [0..<1, 1..<2])
+  }
+
+  @Test func sideDockStacksVerticallyAndWrapsIntoColumns() {
+    let plan = DockPreviewLayout.plan(
+      [page, CGSize(width: 800, height: 800)], edge: .left, along: 900, across: 600)
+    #expect(plan.lines == [0..<2])
+    #expect(plan.content == CGSize(width: 236, height: 171 * 2 + 4))
+    #expect(plan.panel == CGSize(width: 256, height: 392), "两张卡 346 + 顶上一行 26 + 上下 20")
+    let columns = DockPreviewLayout.plan(
+      Array(repeating: page, count: 6), edge: .left, along: 500, across: 1000)
+    #expect(columns.lines == [0..<3, 3..<6], "竖着放不下：每列 3 张，往屏幕里排两列")
+    #expect(columns.content == CGSize(width: 156 * 2 + 4, height: 121 * 3 + 8))
+    #expect(columns.panel == CGSize(width: 336, height: 371 + 26 + 20))
+  }
+
+  @Test func panelIsAtLeastAsWideAsTheDockLabel() {
+    // 「DeepSeek Harness」14 点字约 123 点宽，提示气泡约 149，面板再各多 4 点
+    let label = DockPreviewLayout.labelWidth("DeepSeek Harness")
+    #expect(label >= 155 && label <= 162)
+    let narrow = DockPreviewLayout.plan(
+      [CGSize(width: 300, height: 1200)], edge: .bottom, along: 1500, across: 800,
+      minimumWidth: 300)
+    #expect(narrow.panel.width == 300, "一张瘦窗口的卡片只有 112 宽：撑到提示那么宽")
+    #expect(narrow.content.width == 92, "卡片本身不变，在面板里居中")
+    let wide = DockPreviewLayout.plan(
+      [page, page], edge: .bottom, along: 1500, across: 800, minimumWidth: 300)
+    #expect(wide.panel.width == 496, "比提示宽的不动（236 × 2 + 4 + 20）")
+    let cramped = DockPreviewLayout.plan(
+      [CGSize(width: 300, height: 1200)], edge: .bottom, along: 200, across: 800,
+      minimumWidth: 300)
+    #expect(cramped.panel.width == 200, "不超过这一边能用的长度")
+  }
+
+  @Test func originHugsTheIconAndStaysOnScreen() {
+    let screen = CGRect(x: 0, y: 0, width: 1512, height: 982)
+    let visible = CGRect(x: 0, y: 70, width: 1512, height: 879)
+    let panel = CGSize(width: 400, height: 200)
+    let item = CGRect(x: 700, y: 4, width: 60, height: 60)
+    #expect(
+      DockPreviewLayout.origin(
+        panel: panel, item: item, edge: .bottom, screen: screen, visible: visible)
+        == CGPoint(x: 530, y: 58), "压进图标框 6 点（盖住程序坞的名字提示）")
+    let nearLeft = CGRect(x: 10, y: 4, width: 60, height: 60)
+    #expect(
+      DockPreviewLayout.origin(
+        panel: panel, item: nearLeft, edge: .bottom, screen: screen, visible: visible
+      ).x == 8)
+    let side = CGRect(x: 0, y: 900, width: 60, height: 60)
+    #expect(
+      DockPreviewLayout.origin(
+        panel: panel, item: side, edge: .left, screen: screen, visible: visible)
+        == CGPoint(x: 54, y: 741))
+    let right = CGRect(x: 1452, y: 400, width: 60, height: 60)
+    #expect(
+      DockPreviewLayout.origin(
+        panel: panel, item: right, edge: .right, screen: screen, visible: visible)
+        == CGPoint(x: 1058, y: 330))
+  }
+
+  @Test func roomAlongAndAcross() {
+    let screen = CGRect(x: 0, y: 0, width: 1512, height: 982)
+    let visible = CGRect(x: 0, y: 70, width: 1512, height: 879)
+    let bottom = DockPreviewLayout.room(
+      item: CGRect(x: 700, y: 4, width: 60, height: 60), edge: .bottom, screen: screen,
+      visible: visible)
+    #expect(bottom.along == 1496 && bottom.across == 883)
+    let left = DockPreviewLayout.room(
+      item: CGRect(x: 0, y: 400, width: 60, height: 60), edge: .left, screen: screen,
+      visible: visible)
+    #expect(left.along == 863 && left.across == 1450)
+    let right = DockPreviewLayout.room(
+      item: CGRect(x: 1452, y: 400, width: 60, height: 60), edge: .right, screen: screen,
+      visible: visible)
+    #expect(right.across == 1450, "图标左沿 1452 + 压进去的 6 − 屏幕边 8")
+  }
+
+  @Test func screenIsTheOneHoldingTheIconOrTheNearest() {
+    let screens = [
+      CGRect(x: 0, y: 0, width: 1512, height: 982),
+      CGRect(x: 1512, y: 0, width: 1920, height: 1080),
+    ]
+    #expect(
+      DockPreviewLayout.screenIndex(for: CGRect(x: 2000, y: 4, width: 60, height: 60), in: screens)
+        == 1)
+    #expect(
+      DockPreviewLayout.screenIndex(
+        for: CGRect(x: 2000, y: -70, width: 60, height: 60), in: screens)
+        == 1, "自动隐藏的程序坞还在屏幕外：挑最近的，不退回主屏")
+    #expect(
+      DockPreviewLayout.screenIndex(for: CGRect(x: -90, y: 400, width: 60, height: 60), in: screens)
+        == 0)
+    #expect(DockPreviewLayout.screenIndex(for: .zero, in: []) == nil)
+  }
+
+  @Test func keepsOpenOverPanelIconAndTheGapBetween() {
+    let panel = CGRect(x: 530, y: 90, width: 400, height: 200)
+    let item = CGRect(x: 700, y: 4, width: 60, height: 60)
+    func keeps(_ x: CGFloat, _ y: CGFloat) -> Bool {
+      DockPreviewLayout.keepsOpen(
+        mouse: CGPoint(x: x, y: y), panel: panel, item: item, edge: .bottom)
+    }
+    #expect(keeps(600, 150), "面板上")
+    #expect(keeps(730, 30), "图标上")
+    #expect(keeps(730, 75), "图标和面板之间那道缝")
+    #expect(!keeps(600, 75), "缝的两边不算")
+    #expect(!keeps(100, 500), "桌面上")
+    // 顺着程序坞划到旁边的图标、还在等着换过去：那个图标上也算在附近，面板不收
+    let next = CGRect(x: 770, y: 4, width: 60, height: 60)
+    #expect(
+      DockPreviewLayout.keepsOpen(
+        mouse: CGPoint(x: 800, y: 30), panel: panel, item: item, edge: .bottom, pending: next))
+    #expect(
+      !DockPreviewLayout.keepsOpen(
+        mouse: CGPoint(x: 800, y: 30), panel: panel, item: item, edge: .bottom))
+    let sidePanel = CGRect(x: 90, y: 300, width: 300, height: 400)
+    let sideItem = CGRect(x: 0, y: 450, width: 60, height: 60)
+    #expect(
+      DockPreviewLayout.keepsOpen(
+        mouse: CGPoint(x: 75, y: 480), panel: sidePanel, item: sideItem, edge: .left))
+    #expect(
+      !DockPreviewLayout.keepsOpen(
+        mouse: CGPoint(x: 75, y: 300), panel: sidePanel, item: sideItem, edge: .left))
+  }
+
+  /// 换图标的计时到点时：鼠标真在待换的图标上才换；已经挪进面板（程序坞的选中顺路落到了旁边的图标上）、离开了那个图标
+  /// 都不换（E22③）。待换的图标在 keepsOpen 里也只在鼠标在它上面时算（上面那条）
+  @Test func switchesOnlyWhileTheMouseIsOnTheNextIcon() {
+    let panel = CGRect(x: 530, y: 90, width: 400, height: 200)
+    let next = CGRect(x: 770, y: 4, width: 60, height: 60)
+    func switches(_ x: CGFloat, _ y: CGFloat) -> Bool {
+      DockPreviewLayout.switches(mouse: CGPoint(x: x, y: y), pending: next, panel: panel)
+    }
+    #expect(switches(800, 30), "停在旁边那个图标上")
+    #expect(switches(771, 63), "图标边上（外扩 2 点）")
+    #expect(!switches(800, 120), "已经挪进面板")
+    #expect(!switches(700, 30), "回到了原来的图标上")
+    // 图标的框伸进了面板（放大时）：鼠标在两者重叠的地方算在面板里
+    let tall = CGRect(x: 770, y: 4, width: 60, height: 100)
+    #expect(
+      !DockPreviewLayout.switches(mouse: CGPoint(x: 800, y: 95), pending: tall, panel: panel))
+  }
+
+  @Test func lingerHidesOnlyAfterStayingAway() {
+    var linger = DockPreviewLayout.Linger()
+    // 依次喂（在不在附近，此刻），看每一步该不该收
+    let steps: [(Bool, TimeInterval)] = [
+      (false, 0), (false, 0.2), (false, 0.31), (true, 0.4), (false, 0.5), (false, 0.79),
+      (false, 0.81),
+    ]
+    let hides = steps.map { linger.update(inside: $0.0, now: $0.1) }
+    #expect(hides == [false, false, true, false, false, false, true], "回来就重新算")
+  }
+
+  @Test func missingInterfacesExplainedInPlainWords() {
+    #expect(
+      WindowServer.consequences(of: [
+        "CGSCopySpacesForWindows", "SLPSPostEventRecordTo", "_SLPSSetFrontProcessWithOptions",
+      ]) == ["别的桌面上的窗口不列", "点缩略图可能切不到那一扇"])
+    #expect(WindowServer.consequences(of: []).isEmpty)
+  }
+
+  @Test func edgeFromDockOrientation() {
+    #expect(DockPreviewLayout.Edge(orientation: "left") == .left)
+    #expect(DockPreviewLayout.Edge(orientation: "right") == .right)
+    #expect(DockPreviewLayout.Edge(orientation: "bottom") == .bottom)
+    #expect(DockPreviewLayout.Edge(orientation: nil) == .bottom)
+  }
+
+  // MARK: 点图标收起前台 App（issue #75，DockClick）
+
+  @Test func clickCollapsesThenRestoresOnlyWhatItCollapsed() {
+    func action(
+      front: Bool = true, count: Int = 1, modifiers: NSEvent.ModifierFlags = [],
+      excluded: Bool = false, onlySingle: Bool = false, follows: DockClick.Action? = nil,
+      restorable: Bool = false, windows: Int = 1, uncovered: Bool = false
+    ) -> DockClick.Action? {
+      DockClick.action(
+        wasFrontmost: front, clickCount: count, modifiers: modifiers, excluded: excluded,
+        onlySingle: onlySingle, follows: follows, restorable: restorable,
+        look: { (windows, uncovered) })
+    }
+    #expect(action() == .collapse)
+    // 点之前不在前台、窗口又被别的 App 挡着 = 切过去（程序坞照旧）；双击的第二下：第一下刚把它切过来
+    #expect(action(front: false) == nil)
+    // 不在前台但最前面那扇露在最上面（12-09：Chrome 最小化后还占着前台，露着的 Claude 要点两下）→ 第一下就收
+    #expect(action(front: false, uncovered: true) == .collapse)
+    #expect(action(front: false, onlySingle: true, windows: 2, uncovered: true) == nil)
+    #expect(action(front: false, windows: 0, uncovered: true) == nil)
+    #expect(action(count: 2) == nil)
+    #expect(action(count: 3) == nil)
+    // ⌥ / ⌘⌥ 点是系统自己的隐藏、⌘ 点是在访达中显示：都照系统；大写锁定不算修饰键
+    #expect(action(modifiers: .option) == nil)
+    #expect(action(modifiers: .command) == nil)
+    #expect(action(modifiers: [.control]) == nil)
+    #expect(action(modifiers: [.shift]) == nil)
+    #expect(action(modifiers: .capsLock) == .collapse)
+    // 屏上没有看得见的窗口、没有要还原的（全最小化了、窗口在别的桌面、只剩桌面）：程序坞照旧还原 / 切过去 / 开新窗口
+    #expect(action(windows: 0) == nil)
+    #expect(action(excluded: true) == nil)
+    // 上次最小化收起的还有没还原的：单击就还原，在不在前台、屏上还有没有别的窗口都一样（只收最前面时再点一下是放回那一扇）
+    #expect(action(restorable: true, windows: 0) == .restore)
+    #expect(action(front: false, restorable: true, windows: 0) == .restore)
+    #expect(action(restorable: true) == .restore)
+    #expect(action(front: false, restorable: true) == .restore)
+    #expect(action(count: 2, restorable: true, windows: 0) == nil)
+    #expect(action(modifiers: .option, restorable: true) == nil)
+    // 双击的第二下接着第一下做（12-09 真机反馈：收起后双击只回来一扇——第二下把第一下的还原取消了）：
+    // 第一下是收起 → 收剩下的（第一下已经收完、程序坞又放回一扇时屏上没窗口也照收）；第一下是还原 → 还原全部（已经还原完了就照系统）；
+    // 第一下不归我们管（刚把它切过来）→ 照系统
+    #expect(action(count: 2, follows: .collapse) == .collapseRest)
+    #expect(action(count: 2, follows: .collapse, windows: 0) == .collapseRest)
+    #expect(action(count: 2, follows: .collapse, restorable: true) == .collapseRest)
+    #expect(action(count: 2, follows: .collapseRest) == .collapseRest)
+    #expect(action(count: 2, follows: .restore, restorable: true, windows: 0) == .restore)
+    #expect(action(count: 2, follows: .restore, restorable: false) == nil)
+    #expect(action(count: 2, follows: nil, restorable: true) == nil)
+    #expect(action(count: 2, modifiers: .option, follows: .collapse) == nil)
+    // 有多扇窗口时「全部收起」/「只收最前面的」：几扇都收；「不收」（onlySingle）：只有一扇才收，多扇照系统（双击也一样）；
+    // 收起过的照样还原
+    #expect(action(windows: 3) == .collapse)
+    #expect(action(onlySingle: true, windows: 1) == .collapse)
+    #expect(action(onlySingle: true, windows: 2) == nil)
+    #expect(action(onlySingle: true, windows: 0) == nil)
+    #expect(action(onlySingle: true, restorable: true, windows: 2) == .restore)
+    #expect(action(count: 2, onlySingle: true, windows: 2) == nil)
+    // 前面的不成就不去查窗口（要问一次窗口服务器）：排除的、带修饰键的、要还原的
+    var asked = false
+    let look = {
+      asked = true
+      return (visible: 1, uncovered: true)
+    }
+    _ = DockClick.action(
+      wasFrontmost: true, clickCount: 1, modifiers: [], excluded: true, onlySingle: false,
+      follows: nil, restorable: false, look: look)
+    _ = DockClick.action(
+      wasFrontmost: true, clickCount: 1, modifiers: .option, excluded: false, onlySingle: false,
+      follows: nil, restorable: false, look: look)
+    _ = DockClick.action(
+      wasFrontmost: true, clickCount: 1, modifiers: [], excluded: false, onlySingle: false,
+      follows: nil, restorable: true, look: look)
+    #expect(!asked)
+    #expect(Prefs.defaults[Prefs.dockPreviewClickHide] as? Bool == false)
+    #expect(Prefs.defaults[Prefs.dockPreviewClickStyle] as? String == DockClick.Style.hide.rawValue)
+    #expect(
+      Prefs.defaults[Prefs.dockPreviewClickMultiple] as? String == DockClick.Multiple.all.rawValue)
+  }
+
+  @Test func clickCountsOnlyAQuickReleaseOnTheIcon() {
+    #expect(DockClick.counts(held: 0.1, moved: 0))
+    #expect(DockClick.counts(held: 0.1, moved: DockClick.dragLimit))
+    // 按住出菜单、按着挪了（拖图标）都不算
+    #expect(!DockClick.counts(held: DockClick.holdLimit, moved: 0))
+    #expect(!DockClick.counts(held: 0.1, moved: 20))
+    // 图标框四周各放宽一个图标：贴着屏幕底边、点在缝里都算；鼠标早离开程序坞（选中没清）不算
+    let icon = CGRect(x: 100, y: 4, width: 60, height: 60)
+    #expect(DockClick.onIcon(CGPoint(x: 130, y: 0), frame: icon))
+    #expect(DockClick.onIcon(CGPoint(x: 50, y: 30), frame: icon))
+    #expect(!DockClick.onIcon(CGPoint(x: 130, y: 200), frame: icon))
+    #expect(!DockClick.onIcon(CGPoint(x: 400, y: 30), frame: icon))
+    // Lm 自己不收；访达隐藏时不收（会连桌面图标一起藏），最小化时照收
+    #expect(DockClick.excluded(bundleID: "com.apple.finder", isSelf: false, style: .hide))
+    #expect(!DockClick.excluded(bundleID: "com.apple.finder", isSelf: false, style: .minimize))
+    #expect(DockClick.excluded(bundleID: "com.example", isSelf: true, style: .minimize))
+    #expect(!DockClick.excluded(bundleID: "com.apple.Safari", isSelf: false, style: .hide))
+  }
+
+  @Test func onScreenListCountsAndSeesWhetherTheTopWindowIsCovered() {
+    func window(_ pid: pid_t, _ frame: CGRect, layer: Int = 0, alpha: Double = 1)
+      -> DockWindows.ScreenWindow
+    {
+      DockWindows.ScreenWindow(pid: pid, layer: layer, alpha: alpha, frame: frame)
+    }
+    let left = CGRect(x: 0, y: 0, width: 800, height: 600)
+    let right = CGRect(x: 900, y: 0, width: 800, height: 600)
+    let overlapping = CGRect(x: 700, y: 100, width: 800, height: 600)
+    let me: pid_t = 7
+    // 在屏列表从前到后：只数第 0 层、看得见、不太小的；菜单栏那层、全透明的、小浮条不算
+    #expect(DockWindows.look([window(me, left)], pid: me) == (1, true))
+    #expect(DockWindows.look([], pid: me) == (0, false))
+    #expect(DockWindows.look([window(me, left, layer: 25)], pid: me) == (0, false))
+    #expect(DockWindows.look([window(me, left, alpha: 0)], pid: me) == (0, false))
+    #expect(
+      DockWindows.look([window(me, CGRect(x: 0, y: 0, width: 300, height: 40))], pid: me)
+        == (0, false))
+    #expect(DockWindows.look([window(me, left), window(me, right)], pid: me) == (2, true))
+    // 别的 App 的窗口在它前面：相交 = 挡住，不相交（另一边、另一块屏）= 露着；在它后面的不算；面板那层（第 25 层）不算
+    #expect(DockWindows.look([window(3, overlapping), window(me, left)], pid: me) == (1, false))
+    #expect(DockWindows.look([window(3, right), window(me, left)], pid: me) == (1, true))
+    #expect(DockWindows.look([window(me, left), window(3, overlapping)], pid: me) == (1, true))
+    #expect(
+      DockWindows.look([window(3, overlapping, layer: 25), window(me, left)], pid: me) == (1, true))
+  }
+
+  @Test func handsTheFrontToTheTopWindowOfAnotherApp() {
+    // 最小化收完以后交前台给谁：在屏列表（从前到后）里最上面那扇别的 App 的普通窗口；刚最小化的那几扇动画没走完还在列表里，
+    // 按进程排除；面板那层、全透明的、小浮条、没编号的不算；一扇都没有就不交
+    func window(
+      _ id: CGWindowID, _ pid: pid_t, layer: Int = 0, alpha: Double = 1, small: Bool = false
+    )
+      -> DockWindows.ScreenWindow
+    {
+      DockWindows.ScreenWindow(
+        id: id, pid: pid, layer: layer, alpha: alpha,
+        frame: CGRect(x: 0, y: 0, width: small ? 300 : 800, height: small ? 40 : 600))
+    }
+    let me: pid_t = 7
+    let list = [
+      window(1, me), window(2, 9, layer: 25), window(3, 9, alpha: 0), window(4, 9, small: true),
+      window(0, 9), window(5, 9), window(6, 11),
+    ]
+    #expect(DockWindows.nextFront(list, excluding: me)?.id == 5)
+    #expect(DockWindows.nextFront([window(1, me), window(2, me)], excluding: me) == nil)
+    #expect(DockWindows.nextFront([], excluding: me) == nil)
+  }
+
+  /// 换图标时内容当场换、面板还在往新尺寸滑：装不下面板时贴着顶上（程序坞在左右两边时再贴着程序坞那一侧），不被宿主
+  /// 居中——原来内容先跳一截、再跟着窗口走（2026-12-10，同启动器首字抖动）。屏外画一张，两张缩略图一红一蓝，看几个点
+  @Test func overflowingPreviewHugsTheTopAndTheDock() throws {
+    func solid(red: CGFloat, blue: CGFloat) throws -> CGImage {
+      let context = try #require(
+        CGContext(
+          data: nil, width: 280, height: 210, bitsPerComponent: 8, bytesPerRow: 0,
+          space: CGColorSpaceCreateDeviceRGB(),
+          bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue))
+      context.setFillColor(CGColor(red: red, green: 0, blue: blue, alpha: 1))
+      context.fill(CGRect(x: 0, y: 0, width: 280, height: 210))
+      return try #require(context.makeImage())
+    }
+    let model = DockPreviewModel()
+    model.appName = "文稿"
+    model.windows = [1, 2].map {
+      DockWindow(id: $0, title: "文稿", state: .shown, size: CGSize(width: 800, height: 600))
+    }
+    model.images = [1: try solid(red: 1, blue: 0), 2: try solid(red: 0, blue: 1)]
+    let thumb = CGSize(width: 280, height: 210)
+    /// 宿主 size 那么大时 point（原点左上）是红（true）、蓝（false）还是都不是（nil）
+    func red(_ edge: DockPreviewLayout.Edge, in size: CGSize, at point: CGPoint) throws -> Bool? {
+      model.edge = edge
+      model.plan = DockPreviewLayout.Plan(
+        thumbs: [thumb, thumb], lines: edge.isHorizontal ? [0..<1] : [0..<1, 1..<2],
+        content: .zero, panel: size)
+      let host = NSHostingView(rootView: DockPreviewView(model: model))
+      host.frame = CGRect(origin: .zero, size: size)
+      host.layoutSubtreeIfNeeded()
+      let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+      host.cacheDisplay(in: host.bounds, to: bitmap)
+      let scale = CGFloat(bitmap.pixelsWide) / size.width
+      let color = try #require(
+        bitmap.colorAt(x: Int(point.x * scale), y: Int(point.y * scale))?.usingColorSpace(.sRGB))
+      if color.redComponent > 0.8, color.blueComponent < 0.2 { return true }
+      if color.blueComponent > 0.8, color.redComponent < 0.2 { return false }
+      return nil
+    }
+    // 在下面：内容高约 287、面板才 120——贴顶的话最上面 8 点是留白、80 点处是缩略图；居中的话最上面已经是图了
+    let short = CGSize(width: 400, height: 120)
+    #expect(try red(.bottom, in: short, at: CGPoint(x: 200, y: 8)) == nil)
+    #expect(try red(.bottom, in: short, at: CGPoint(x: 200, y: 80)) == true)
+    // 在左右两边：两列共宽约 608、面板才 300——贴着程序坞那一侧露出挨着它的那一列；居中的话两边各裁一半
+    let narrow = CGSize(width: 300, height: 400)
+    #expect(try red(.left, in: narrow, at: CGPoint(x: 200, y: 80)) == true)
+    #expect(try red(.right, in: narrow, at: CGPoint(x: 100, y: 80)) == false)
+  }
+}
