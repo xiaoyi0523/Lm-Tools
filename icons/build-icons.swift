@@ -1,10 +1,10 @@
-// 功能图标的生成脚本（2026-10-30 拍板 D1）：icons/feature/kitty.*.svg 是 mac 和 Windows 共用的唯一来源，
+// 功能图标的生成脚本（2026-10-30 拍板 D1）：icons/feature/lm.*.svg 是 mac 和 Windows 共用的唯一来源，
 // 这里把每个图标里的填充、线条和虚线都描成面、合成一条路径，再出两边要的格式：
-//   mac      → macos/KittyTools/Resources/Assets.xcassets/FeatureIcons/<名字>.symbolset（自定义符号模板，只放 Regular-M）
-//   windows  → windows/KittyTools/Shell/FeatureIcons.cs（24 格坐标的路径数据）
+//   mac      → macos/LmTools/Resources/Assets.xcassets/FeatureIcons/<名字>.symbolset（自定义符号模板，只放 Regular-M）
+//   windows  → windows/LmTools/Shell/FeatureIcons.cs（24 格坐标的路径数据）
 //   finder   → icons/finder/*.svg（访达右键菜单里的图标，2026-11-08；线宽照 SF Symbols 常规粗细画，比功能图标细）
-//              → macos/KittyToolsFinder/Assets.xcassets/FinderIcons/<名字>.symbolset（扩展自己的资源目录）
-//              + macos/KittyTools/Resources/Assets.xcassets/FinderIcons/（同一份，App 的设置页画菜单预览用，2026-12-09）
+//              → macos/LmToolsFinder/Assets.xcassets/FinderIcons/<名字>.symbolset（扩展自己的资源目录）
+//              + macos/LmTools/Resources/Assets.xcassets/FinderIcons/（同一份，App 的设置页画菜单预览用，2026-12-09）
 // 用法（仓库根目录）：swift icons/build-icons.swift mac | windows | mac windows
 // （main 上的 windows/ 是旧快照，只在 windows-wip 上出 windows 那份）
 // 只用 Foundation + CoreGraphics（路径的并集要 macOS 13）。自检：每个图标合成后的路径和逐个元素直接画的样子逐像素比，
@@ -440,7 +440,7 @@ let contentsInfo = "\"info\" : {\n    \"author\" : \"xcode\",\n    \"version\" :
 
 func writeMac(
   _ icons: [(name: String, title: String, path: CGPath)],
-  folder: URL = URL(fileURLWithPath: "macos/KittyTools/Resources/Assets.xcassets/FeatureIcons"),
+  folder: URL = URL(fileURLWithPath: "macos/LmTools/Resources/Assets.xcassets/FeatureIcons"),
   source: String = "icons/feature/", target: String = "mac"
 ) throws {
   // 整个重出：改名、删掉的不留旧的
@@ -470,22 +470,22 @@ func writeMac(
   print("\(target): \(icons.count) 个 → \(folder.path)")
 }
 
-/// kitty.translate.selection → TranslateSelection
+/// lm.translate.selection → TranslateSelection
 func constantName(_ name: String) -> String {
-  name.dropFirst("kitty.".count).split(separator: ".").map { $0.prefix(1).uppercased() + $0.dropFirst() }
+  name.dropFirst("lm.".count).split(separator: ".").map { $0.prefix(1).uppercased() + $0.dropFirst() }
     .joined()
 }
 
 func writeWindows(_ icons: [(name: String, title: String, path: CGPath)]) throws {
-  let file = URL(fileURLWithPath: "windows/KittyTools/Shell/FeatureIcons.cs")
+  let file = URL(fileURLWithPath: "windows/LmTools/Shell/FeatureIcons.cs")
   guard FileManager.default.fileExists(atPath: file.deletingLastPathComponent().path) else {
-    fail("没有 windows/KittyTools/Shell/（windows 那份在 windows-wip 上出）")
+    fail("没有 windows/LmTools/Shell/（windows 那份在 windows-wip 上出）")
   }
   var lines = [
     "// 生成的文件，别手改：源在仓库根的 icons/feature/*.svg，改完在 Mac 上跑 swift icons/build-icons.swift windows。",
     "// 功能图标（2026-10-30 拍板）：mac 和 Windows 共用的那一套，24 × 24 格的路径数据（XAML 路径语法）。",
     "// 线条已经描成面、合成一条，非零和奇偶两种填充规则画出来一样。",
-    "namespace KittyTools;",
+    "namespace LmTools;",
     "",
     "internal static class FeatureIcons",
     "{",
@@ -507,7 +507,7 @@ guard !targets.isEmpty, targets.isSubset(of: ["mac", "windows", "finder"]) else 
   fail("用法：swift icons/build-icons.swift mac | windows | finder（可以几个一起；在仓库根目录跑）")
 }
 
-/// 读一个文件夹里的 kitty.*.svg，描成一条路径并自检
+/// 读一个文件夹里的 lm.*.svg，描成一条路径并自检
 func load(_ folder: String) -> [(name: String, title: String, path: CGPath)] {
   let source = URL(fileURLWithPath: folder)
   guard
@@ -517,7 +517,7 @@ func load(_ folder: String) -> [(name: String, title: String, path: CGPath)] {
   else { fail("找不到 \(folder)/*.svg（要在仓库根目录跑）") }
   return files.map { file -> (name: String, title: String, path: CGPath) in
     let name = file.deletingPathExtension().lastPathComponent
-    guard name.hasPrefix("kitty.") else { fail("\(name)：文件名要以 kitty. 开头") }
+    guard name.hasPrefix("lm.") else { fail("\(name)：文件名要以 lm. 开头") }
     let reader = Reader()
     let parser = XMLParser(contentsOf: file)!
     parser.delegate = reader
@@ -537,12 +537,12 @@ if targets.contains("finder") {
   // 扩展画菜单用；App 的 设置 › 访达右键 画同一份菜单的预览也用（2026-12-09「访达右键下一版」B1）
   let icons = load("icons/finder")
   for folder in [
-    "macos/KittyToolsFinder/Assets.xcassets/FinderIcons",
-    "macos/KittyTools/Resources/Assets.xcassets/FinderIcons",
+    "macos/LmToolsFinder/Assets.xcassets/FinderIcons",
+    "macos/LmTools/Resources/Assets.xcassets/FinderIcons",
   ] {
     try writeMac(icons, folder: URL(fileURLWithPath: folder), source: "icons/finder/", target: "finder")
   }
   // 扩展的资源目录本身要一个根 Contents.json（App 的那个本来就有）
   try "{\n  \(contentsInfo)\n}\n".write(
-    toFile: "macos/KittyToolsFinder/Assets.xcassets/Contents.json", atomically: true, encoding: .utf8)
+    toFile: "macos/LmToolsFinder/Assets.xcassets/Contents.json", atomically: true, encoding: .utf8)
 }

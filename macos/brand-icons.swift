@@ -1,7 +1,7 @@
 #!/usr/bin/env swift  // 品牌图标生成脚本（Whisker C 阶段，D1 原创角色「探头」：小黑猫扒在剪贴板卡片边上往下看）。
 // 用法：swift macos/brand-icons.swift [预览目录]
 //      swift macos/brand-icons.swift --layers <目录>：只出分层图标的各层 PNG 到那个目录（调样子用），别的都不写。
-// App 图标（2026-11-24 美化 V6 起）是 Icon Composer 文档 KittyTools/Resources/AppIcon.icon（icon.json + Assets/ 里每层一张
+// App 图标（2026-11-24 美化 V6 起）是 Icon Composer 文档 LmTools/Resources/AppIcon.icon（icon.json + Assets/ 里每层一张
 // 1024 px 透明 PNG）：Xcode 的 actool 编成 macOS 26 起的分层图标（玻璃高光、阴影、圆角由系统按层加，跟着系统的图标风格
 // 默认 / 深色 / 着色 / 透明变），另从它压平一份给 macOS 15（同名的 AppIcon.appiconset 被无声忽略，Xcode 文档和实测都是）。
 // 整张画布就是图标主体（平面图标底板的 100…924 撑满，坐标照旧、整体放大 1024 / 824）；底色是 icon.json 里的渐变，不画底板。
@@ -9,14 +9,14 @@
 // 卡片上。深色外观换深一档的玫红底（系统默认会换成近黑的底，黑猫就没了）、卡片暗一成；单色外观（着色、透明，JSON 里都叫
 // tinted）头和爪子换白、藏起眼睛和肉垫（头上挖好的洞透出底色）、头换成沿爪子挖了缝的 head-mono，卡片换灰。用户在三个样稿里
 // 选了 A（品牌粉底 + 奶油卡片），样稿和对比在 macos/build/research/polish-2026-11-23/icon/。
-// 另写进 KittyTools/Resources/Assets.xcassets：
+// 另写进 LmTools/Resources/Assets.xcassets：
 // - AppIcon.appiconset 10 张平面 PNG（1024 画布、主体 824、四边留 100、超椭圆圆角约 185、烘焙阴影 y 10 / σ 10 / 黑 30%；
 //   16、32 像素用手调的简化版）：App 不再用它，留着给 windows/tools/app-icon.swift 出 Windows 的 .ico，样子别动；
 // - ColorIcon16 / ColorIcon20（@1x / @2x）：平面图标的主体（裁掉留白、按超椭圆去掉底角的烘焙阴影），菜单栏彩色图标（16 pt）
 //   和设置侧栏「关于」那一行（20 pt）用——固定的样子，不跟系统的图标风格变；
 // - 菜单栏模板图 StatusIcon（22 × 16 pt，@1x / @2x）；
-// - 设置里趴在框沿上的猫，分层的矢量 PDF：KittyPeek{RimHead,RimPaws,EarLeft,EarRight,Head,Eyes,Pupils,Happy,Paws}（2026-12-09 设置焕新 A6）。
-// 另写 Config/dmg-background.tiff（DMG 窗口背景：设计区 600 × 400 pt 在左上角，奶油底、字标 Kitty Tools、虚点弧线箭头、
+// - 设置里趴在框沿上的猫，分层的矢量 PDF：LmPeek{RimHead,RimPaws,EarLeft,EarRight,Head,Eyes,Pupils,Happy,Paws}（2026-12-09 设置焕新 A6）。
+// 另写 Config/dmg-background.tiff（DMG 窗口背景：设计区 600 × 400 pt 在左上角，奶油底、字标 Lm Tools、虚点弧线箭头、
 // 「仍要打开」路径，说明中英各一行；整张画布 2560 × 1600 pt，窗口拉大也不露白；@1x + @2x，Deflate；改产品名或文案也改这里）。
 // 只用 AppKit / CoreGraphics / CoreText / ImageIO，几何都在这一个文件里：改角色就改这里再跑一遍。给了预览目录时另存放大的
 // 预览图，并用 Xcode 带的 ictool 渲出 AppIcon.icon 的六种外观（512 px，不带系统留白和阴影）。
@@ -351,7 +351,7 @@ func dmgBackground(scale: Int) -> CGImage {
     ctx.textPosition = point((600 - CTLineGetTypographicBounds(line, nil, nil, nil)) / 2, y)
     CTLineDraw(line, ctx)
   }
-  text("Kitty Tools", .systemFont(ofSize: 24, weight: .bold), hex(0xD12A5F), y: 62.5)
+  text("Lm Tools", .systemFont(ofSize: 24, weight: .bold), hex(0xD12A5F), y: 62.5)
   // 系统字体回退到的 .PingFangUITextSC 会把「」挤成半宽，这行直接用 PingFang SC 保持全宽
   text(
     "把左边的图标拖到「应用程序」文件夹，就装好了", NSFont(name: "PingFangSC-Regular", size: 13)!,
@@ -421,7 +421,7 @@ func dmgCanvasImage(scale: Int) -> CGImage {
 // 卡片（之前的带圆底、不带底两版都像贴上去的一张图，作废）。和图标是同一只（上面这些函数、同一份坐标）。拆成几层分别导出，
 // 让 App 里能各动各的（PeekingCat：探头、眨眼、眼睛跟指针、点一下抖耳朵、点头）：每一层都是同一块画布，叠起来正好对齐。
 // 画布 x 180…844、y 170…668（664 × 498）；框沿在 y = 630：头只画到这条线（下面藏在框后面），爪子跨在线上。
-// 深色外观里墨色的猫看不出轮廓：头和爪子各另出一层亮边（KittyPeekRimHead / RimPaws，只在深色里叠在那一组最底下）
+// 深色外观里墨色的猫看不出轮廓：头和爪子各另出一层亮边（LmPeekRimHead / RimPaws，只在深色里叠在那一组最底下）
 
 let peekBox = CGRect(x: 180, y: 170, width: 664, height: 498)
 /// 框沿：头画到这里
@@ -483,12 +483,12 @@ func peekRim(_ ctx: CGContext, paws: Bool) {
 
 /// 一层一个文件（名字就是资源名）
 let peekLayers: [(name: String, draw: (CGContext) -> Void)] = [
-  ("KittyPeekRimHead", { ctx in peekRim(ctx, paws: false) }),
-  ("KittyPeekRimPaws", { ctx in peekRim(ctx, paws: true) }),
-  ("KittyPeekEarLeft", { ctx in peekEar(ctx, right: false) }),
-  ("KittyPeekEarRight", { ctx in peekEar(ctx, right: true) }),
+  ("LmPeekRimHead", { ctx in peekRim(ctx, paws: false) }),
+  ("LmPeekRimPaws", { ctx in peekRim(ctx, paws: true) }),
+  ("LmPeekEarLeft", { ctx in peekEar(ctx, right: false) }),
+  ("LmPeekEarRight", { ctx in peekEar(ctx, right: true) }),
   (
-    "KittyPeekHead",
+    "LmPeekHead",
     { ctx in
       aboveEdge(ctx) {
         ellipse(ctx, 512, 522, 256, 208, ink)
@@ -497,17 +497,17 @@ let peekLayers: [(name: String, draw: (CGContext) -> Void)] = [
       }
     }
   ),
-  ("KittyPeekEyes", { ctx in for cx in eyeX { ellipse(ctx, cx, 500, 56, 60, cream) } }),
+  ("LmPeekEyes", { ctx in for cx in eyeX { ellipse(ctx, cx, 500, 56, 60, cream) } }),
   (
-    "KittyPeekPupils",
+    "LmPeekPupils",
     { ctx in
       for cx in eyeX { ellipse(ctx, cx + 6, 524, 34, 35, ink) }
       glints(ctx)
     }
   ),
-  ("KittyPeekHappy", happyEyes),
+  ("LmPeekHappy", happyEyes),
   (
-    "KittyPeekPaws",
+    "LmPeekPaws",
     { ctx in
       paws(ctx)
       pawBeans(ctx)
@@ -711,7 +711,7 @@ if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--layers" {
 }
 
 let macos = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-let assets = macos.appending(path: "KittyTools/Resources/Assets.xcassets")
+let assets = macos.appending(path: "LmTools/Resources/Assets.xcassets")
 let appIconSet = assets.appending(path: "AppIcon.appiconset")
 for (points, scale) in [
   (16, 1), (16, 2), (32, 1), (32, 2), (128, 1), (128, 2), (256, 1), (256, 2), (512, 1), (512, 2),
@@ -748,7 +748,7 @@ for points in [16, 20] {
 }
 // 设置里的插图：矢量 PDF，保留矢量（随便放多大都清楚）
 // 之前三张整幅的插图（带圆底那版）不用了
-for old in ["KittyEmpty", "KittyStretch", "KittyPeek", "KittyPeekRim"] {
+for old in ["LmEmpty", "LmStretch", "LmPeek", "LmPeekRim"] {
   try? FileManager.default.removeItem(at: assets.appending(path: "\(old).imageset"))
 }
 for layer in peekLayers {
@@ -775,7 +775,7 @@ for layer in peekLayers {
   """.write(to: set.appending(path: "Contents.json"), atomically: true, encoding: .utf8)
 }
 // 分层图标：各层 PNG + icon.json（键排好序、缩进固定，重跑逐字节不变）
-let iconDoc = macos.appending(path: "KittyTools/Resources/AppIcon.icon")
+let iconDoc = macos.appending(path: "LmTools/Resources/AppIcon.icon")
 let iconAssets = iconDoc.appending(path: "Assets")
 try! FileManager.default.createDirectory(at: iconAssets, withIntermediateDirectories: true)
 for layer in layers {

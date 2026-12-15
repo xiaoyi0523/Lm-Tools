@@ -1,11 +1,11 @@
-// 访达扩展 target（KittyToolsFinder，第十一族「访达右键」）：只覆盖和 App 不同的，其余沿用 project 层的
+// 访达扩展 target（LmToolsFinder，第十一族「访达右键」）：只覆盖和 App 不同的，其余沿用 project 层的
 // Debug / Release.xcconfig（Base.xcconfig：版本号、签名团队、强化运行时、arm64、macOS 15.0 都一样）
-PRODUCT_NAME = KittyToolsFinder
-PRODUCT_MODULE_NAME = KittyToolsFinder
+PRODUCT_NAME = LmToolsFinder
+PRODUCT_MODULE_NAME = LmToolsFinder
 // App 的 id 加 .finder：扩展靠它反推 App 网址的 scheme（FinderMenu）
 PRODUCT_BUNDLE_IDENTIFIER = $(APP_BUNDLE_ID)$(BUNDLE_ID_SUFFIX).finder
 INFOPLIST_FILE = Config/Finder-Info.plist
-// 系统设置的扩展列表里显示的名字（Debug 是 Kitty Tools Dev）
+// 系统设置的扩展列表里显示的名字（Debug 是 Lm Tools Dev）
 INFOPLIST_KEY_CFBundleDisplayName = $(APP_PRODUCT_NAME)
 INFOPLIST_KEY_LSUIElement =
 INFOPLIST_KEY_LSApplicationCategoryType =

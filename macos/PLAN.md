@@ -1,4 +1,4 @@
-# kitty-tools 原生 macOS 分支迁移方案（Phase 1：剪贴板历史 + 翻译）
+# lm-tools 原生 macOS 分支迁移方案（Phase 1：剪贴板历史 + 翻译）
 
 > 2026-10-28（第三轮体检第 7 批）：再归档一次——§10 各块的批次记录、实测、评审、「做的时候定的」和 §12 里 2026-10-22 及更早的进度原样挪到 `docs/archive/PLAN-batches-2026-10.md`，原位置留一行去处；AGENTS.md「项目概述」原来的长段挪进 §12 末尾。
 > 2026-10-03（第二轮体检第 8 批）：本文只留仍有效的部分——§2 技术栈白名单、§4 架构与文件表、§8 打包、§10 约束 / 已拍板决定的结论 / 不做清单、§11 实现原则与语言规则、§12 现状与下一步。迁移期历史（开头的基线、§0 §1 §3 §5–§7 §9、两个附录）和已完成批次的实现记录（§10 原文、§11½、§12 的进度记录）原样挪到 `docs/archive/`，手测清单挪到 `HANDTEST.md`（条目和编号不变）。挪走的章节在原位置留着标题和去处，「PLAN §N…」这类旧引用按编号照样找得到。
@@ -56,12 +56,12 @@
 | 启动台触控板捏合（第八族，2026-10-18）：运行时 `dlopen` / `dlsym` 系统私有 `MultitouchSupport.framework`（不链接、不写进工程设置；找不到符号 / 设备就退回，别的入口照常），只用 `MTDeviceCreateList` / `MTRegisterContactFrameCallback` / `MTUnregisterContactFrameCallback` / `MTDeviceStart` / `MTDeviceStop` / `MTDeviceGetSensorSurfaceDimensions`（没有就不按尺寸筛），插拔听 IOKit 的 `AppleMultitouchDevice` 服务通知（2026-11-28 起在 `Shell/Touchpad.swift`）；触控板手势边缘滑动的「强劲」触感另取 `MTDeviceGetDeviceID` / `MTActuatorCreateFromDeviceID` / `MTActuatorOpen` / `MTActuatorClose` / `MTActuatorActuate`（2026-11-30，用户同意；缺一个就退回系统的触感）；**不是依赖**，跑起来才加载 | 10.x | 触控板捏合打开 / 收起启动台；触控板手势的强触感 |
 | 程序坞预览（第九族，2026-10-22，§10「程序坞预览」）：运行时 `dlopen` / `dlsym` 系统私有 `SkyLight.framework` 的 `_SLPSSetFrontProcessWithOptions` / `SLPSPostEventRecordTo`、CoreGraphics 没公开的 `CGSMainConnectionID` / `CGSHWCaptureWindowList` / `CGSCopySpacesForWindows`、ApplicationServices 的 `_AXUIElementGetWindow` 和已废弃的 `GetProcessForPID`（不链接、不写进工程设置；取不到就退回公开做法，全在 `DockPreview/WindowServer.swift`）；**不是依赖**，跑起来才加载 | 10.x | 窗口编号、截别的桌面上的窗口、查窗口在哪个桌面、按编号切窗口并当 key |
 | 睡眠关蓝牙（插件，2026-11-17，§10「睡眠关蓝牙」，只在 `BluetoothSnooze/BluetoothSnooze.swift`）：运行时 `dlopen` / `dlsym` 系统私有 `IOBluetooth.framework` 的 `IOBluetoothPreferenceGetControllerPowerState` / `IOBluetoothPreferenceSetControllerPowerState`（Bluesnooze、blueutil 用的同一对；不链接，取不到就没有这个插件）；CoreBluetooth `CBManager.authorization`、`CBCentralManager`（只为看 / 弹蓝牙授权，不扫设备）；IOKit `IORegistryEntryCreateCFProperty`（IOPMrootDomain 的 `AppleClamshellState`）；CoreGraphics `CGGetOnlineDisplayList` / `CGDisplayIsBuiltin` | 10.x / 10.15 / 10.x / 10.x | 睡眠时关蓝牙、醒来打开；有没有盖子、合没合、接没接外接显示器 |
-| FinderSync：`FIFinderSync`、`FIFinderSyncController`（访达扩展 target `KittyToolsFinder`；App 里只用 `isExtensionEnabled` / `showExtensionManagementInterface()`） | 10.10 / 10.14 | 访达右键（第十一族，2026-11-08，§10「访达右键」）：访达右键菜单第一层的「新建文件」「拷贝路径」「在“X”中打开」 |
+| FinderSync：`FIFinderSync`、`FIFinderSyncController`（访达扩展 target `LmToolsFinder`；App 里只用 `isExtensionEnabled` / `showExtensionManagementInterface()`） | 10.10 / 10.14 | 访达右键（第十一族，2026-11-08，§10「访达右键」）：访达右键菜单第一层的「新建文件」「拷贝路径」「在“X”中打开」 |
 | 启动器「ip」（2026-10-28）：Darwin `getifaddrs`；SystemConfiguration `SCDynamicStoreCopyValue`（`State:/Network/Global/IPv4` 的 PrimaryInterface）、`SCNetworkInterfaceCopyAll` / `SCNetworkInterfaceGetLocalizedDisplayName`；`URLSession` 问两家外网地址查询服务（`myip.ipip.net/s`、`api.ipify.org`，只在输了 ip 停 0.3 s 后问） | 10.x | 本机的局域网 / 内网地址和网卡名，外网地址（开着代理时国内、国外看到的常不一样，两家都问） |
 | 启动器系统命令（D2，2026-09-27）：`Process` 调 `/usr/bin/pmset`（睡眠、关闭显示器）和 `/usr/bin/osascript`（访达清倒废纸篓、loginwindow 的退出登录 / 重新启动 / 关机 Apple Event、`set volume`）；`NSRunningApplication` 的 `terminate` / `forceTerminate` / `hide`；`FileManager.unmountVolume`；`dlopen` / `dlsym` 系统私有 `login.framework` 的 `SACLockScreenImmediate`（锁屏，用户拍板的私有 API，找不到退回 `CGEvent` 模拟 ⌃⌘Q）；entitlement `com.apple.security.automation.apple-events` + `NSAppleEventsUsageDescription`；`kill(2)` 给 kill 列的进程发 SIGTERM / SIGKILL（体检 D12） | 10.x | 锁屏、睡眠、屏保、废纸篓、退出登录 / 重启 / 关机、退出 / 隐藏 / 强制退出 App、推出磁盘、音量、结束进程 |
 | 系统 libsqlite3（`import SQLite3`；本机 3.43.2，带 FTS5） | — | 剪贴板历史和翻译历史 |
 | ServiceManagement `SMAppService.mainApp` | 13 | 开机自启 |
-| 正在播放（2026-11-13，§10「刘海岛扩展」第 2 期）：**私有框架** MediaRemote（`MRMediaRemoteGetNowPlayingInfo` / `…Client` / `…ApplicationIsPlaying` / `…RegisterForNowPlayingNotifications` / `…SendCommand`、`MRNowPlayingClientGet*`、`MRMediaRemoteCommandInfoGet*`、私有类 `MRNowPlayingRequest`），`dlopen` / `dlsym`，只在 XPC 服务 `KittyToolsNowPlaying/MediaRemote.swift`；App 这边 `NSXPCConnection`（`Shell/NowPlaying.swift`）；单测的实机自检另用公开的 `MPNowPlayingInfoCenter` / `MPRemoteCommandCenter` 把测试宿主挂成正在播放 | — / 10.8 / 10.12.2 | 刘海岛上的封面、歌名、进度、播放控制；mediaremoted 只把别的 App 的播放信息给 bundle id 以 `com.apple.` 开头的进程（15.4 起），所以服务的 bundle id 是 `com.apple.kittytools.nowplaying`（mac-native §2）；读不到时 Music / Spotify 退回 AppleScript（第 2-3 批） |
+| 正在播放（2026-11-13，§10「刘海岛扩展」第 2 期）：**私有框架** MediaRemote（`MRMediaRemoteGetNowPlayingInfo` / `…Client` / `…ApplicationIsPlaying` / `…RegisterForNowPlayingNotifications` / `…SendCommand`、`MRNowPlayingClientGet*`、`MRMediaRemoteCommandInfoGet*`、私有类 `MRNowPlayingRequest`），`dlopen` / `dlsym`，只在 XPC 服务 `LmToolsNowPlaying/MediaRemote.swift`；App 这边 `NSXPCConnection`（`Shell/NowPlaying.swift`）；单测的实机自检另用公开的 `MPNowPlayingInfoCenter` / `MPRemoteCommandCenter` 把测试宿主挂成正在播放 | — / 10.8 / 10.12.2 | 刘海岛上的封面、歌名、进度、播放控制；mediaremoted 只把别的 App 的播放信息给 bundle id 以 `com.apple.` 开头的进程（15.4 起），所以服务的 bundle id 是 `com.xiaoyi.lm-tools.nowplaying`（mac-native §2）；读不到时 Music / Spotify 退回 AppleScript（第 2-3 批） |
 | 刘海岛的音量 / 亮度提示（2026-11-14，§10「刘海岛完善」D2）：CoreGraphics `CGEvent.tapCreate`（只在 `Shell/MediaKeys.swift`，第二处事件拦截）；**私有框架** DisplayServices `DisplayServicesGetBrightness` / `SetBrightness` / `CanChangeBrightness`（`dlopen` / `dlsym`，只在 `Shell/DisplayBrightness.swift`）；CoreAudio `kAudioDevicePropertyMute`（`Shell/OutputVolume.swift`） | 10.4 / 私有 / 10.x | 吞掉音量 ±、静音、亮度 ± 五个键自己调、在岛上画一行；要「辅助功能」授权，开关开着才建拦截 |
 | 刘海岛的下一个日程（2026-11-14，§10「刘海岛完善」D3，只在 `Shell/NextEvent.swift`）：EventKit `EKEventStore`（`requestFullAccessToEvents`、`predicateForEvents`、`events(matching:)`、`EKEventStoreChanged`） | 14 | 读之后 24 小时的日程；要「日历」完整访问授权（只在设置里打开开关时问），开关开着才读 |
 | 刘海岛的系统一瞬提示（2026-11-13，§10「刘海岛扩展」D1，只在 `Shell/SystemNotices.swift`）：IOKit `IOPSNotificationCreateRunLoopSource` / `IOPSCopyPowerSourcesInfo` / `IOPSCopyPowerSourcesList` / `IOPSGetPowerSourceDescription`；CoreAudio `AudioObjectAddPropertyListenerBlock`（默认输出设备）/ `AudioObjectGetPropertyData`（设备名、传输类型）；Network `NWPathMonitor` | 10.x / 10.x / 10.14 | 接上 / 拔掉电源和电量、耳机连上、断网 / 恢复；都是有变化才通知，开关开着才监听、不要授权 |
@@ -98,11 +98,11 @@
 ## 4. 原生架构
 
 **工程划分**
-- 1 个 App target `KittyTools`，加 1 个测试 target `KittyToolsTests`（只测纯函数）。
-- 加 1 个访达扩展 target `KittyToolsFinder`（2026-11-08 拍板 A1，§10「访达右键」）：嵌在 App 的 `Contents/PlugIns/`，开沙盒、
+- 1 个 App target `LmTools`，加 1 个测试 target `LmToolsTests`（只测纯函数）。
+- 加 1 个访达扩展 target `LmToolsFinder`（2026-11-08 拍板 A1，§10「访达右键」）：嵌在 App 的 `Contents/PlugIns/`，开沙盒、
   Swift 5 语言模式（mac-native §3 的例外），只画菜单，活交给 App。
-- 加 1 个 XPC 服务 target `KittyToolsNowPlaying`（2026-11-13，§10「刘海岛扩展」第 2 期）：嵌在 App 的 `Contents/XPCServices/`，
-  bundle id `com.apple.kittytools.nowplaying`（读系统的正在播放要这个前缀），只读 MediaRemote、替 App 发播放命令；App 打开
+- 加 1 个 XPC 服务 target `LmToolsNowPlaying`（2026-11-13，§10「刘海岛扩展」第 2 期）：嵌在 App 的 `Contents/XPCServices/`，
+  bundle id `com.xiaoyi.lm-tools.nowplaying`（读系统的正在播放要这个前缀），只读 MediaRemote、替 App 发播放命令；App 打开
   「正在播放」时 launchd 按需拉起，App 退出就收掉。
 - 不建 SPM 包、framework，没有别的扩展；辅助进程只有上面这个 XPC 服务和本 App 自己的识字子进程。
 
@@ -110,8 +110,8 @@
 
 | 目录 | 文件 |
 |---|---|
-| `App/` | `KittyToolsApp.swift`（入口 `@main enum Main`：带 `--ocr <图片路径>` 起的是剪贴板后台识字的子进程，`--prepare-ocr` 在子进程用合成图准备模型；两者都不启动 App。否则启动 `KittyToolsApp`，唯一的 scene 是不插入菜单栏的 MenuBarExtra，菜单栏图标在 `Shell/StatusItem.swift`）、`AppDelegate.swift`（单实例检查、组装对象、生命周期、退出和锁屏清理；第五轮体检 H1 起主文件只留存储属性和建它们的那几段，方法按概念拆在同目录的 `AppDelegate+Lifecycle.swift`（启动接线、按功能开关起停、退出收尾）、`+Entry.swift`（各面板的开关、全局动作 / 菜单栏 / 启动器内置动作的分发、打开设置）、`+Notes.swift`（便签的入口）、`+Translate.swift`（输入 / 划词 / 替换 / 复制即译）、`+Screenshot.swift`（截图框选、长截图、出图、截图历史和标注遮罩、截图类共用的冻结与框选）、`+ShotText.swift`（截图翻译、识字）、`+Recording.swift`（录屏、录音）、`+StatusMenu.swift`（菜单栏菜单）、`+PasteQueue.swift`（剪贴板的粘贴队列：开始、听到 ⌘V 换下一条、「粘贴下一条」、停，岛和菜单栏角标，第七轮体检 N9）、`+Startup.swift`（欢迎引导、单实例让位、备份时机、开库））、`Updater.swift`（应用内更新，D8；产品体检 P1 起开着「抢先体验」也认预发布）、`CrashReport.swift`（闪退之后：启动后找本 App 的新崩溃报告、解析出异常和崩溃线程的前几帧，产品体检 P2）、`Log.swift`（统一日志 os.Logger，不记密钥、URL、剪贴板正文） |
-| `Shell/` | `OverlayPanel.swift`、`LaunchSteal.swift`（呼出面板前点开的慢 App 启动完抢走键盘时拿回来、前台还给原 App，OverlayPanel 和启动台各一次呼出一份，2026-12-08 §10「面板焦点」）、`Plugin.swift`（插件的声明：分组、要的授权和现查、添加状态跟不跟同步、介绍页的几行，2026-11-17 §10「插件页改版」）、`HomePanel.swift`（主界面：左键点菜单栏图标打开的那块面板，全部功能一格一格排，分节和菜单同一份；纯函数 `enum Home` + 模型 + 视图，2026-10-29，§10「主界面」）、`WhatsNew.swift`（新功能标记：这一版新加的功能在菜单、主界面、设置侧栏和设置页里那一节挂「新」，清单 + 本机记账 + 规则的纯函数，`NewDot` / `NewTag` 两个小视图；2026-11-05，§10「新功能标记」）、`Feature.swift`（功能开关：十个功能各自能整个关掉（2026-11-04 加了提醒），和设置侧栏的页同名；程序坞预览默认关，`defaultOn`；新装第一次启动只开四个，`seedNewInstall`；2026-10-21，§10「功能开关」「功能管理」）、`FilePanel.swift`（从不激活本 App 的地方开系统的存储 / 打开面板：请求激活 + 面板提到 `.modalPanel` 拿到最前，关掉后还前台；2026-10-18 macOS 27 上激活被驳回、面板开在后面「点了没反应」后加）、`TransientPanel.swift`（用时再建、收起后放掉的浮层：两张 ⌘Y 大卡由它拿着，第二轮体检 M3）、`Memory.swift`（让分配器把空页还给系统，M4；空闲回收的计时 `Memory.IdleTimer`，2026-10-07）、`HotKeyCenter.swift`、`SecureInputRelease.swift`（安全输入「帮我关掉」：后台用辅助功能把被留着的浏览器、开着的 1Password 8 / Bitwarden 那张网页设成焦点、切过去等它放掉、切回来，2026-12-11）、`HotKeyRecorder.swift`、`ModifierTaps.swift`（连按两下修饰键的状态机，2026-11-06）、`HotKeyBlock.swift`（在哪些 App 里停用快捷键：名单的存法和「此刻停哪些」的纯函数，2026-11-10，§10「按 App 停用快捷键」）、`MouseButtons.swift`（中键、侧键当快捷键：键和绑定的写法、按下抬起成对的纯状态、第八处事件拦截，单独的线程；2026-12-13，§10「鼠标按键」）、`Permissions.swift`（辅助功能、屏幕录制、文件和文件夹授权、麦克风（录屏第 4 批）；自动化被拒时打开系统设置）、`Paster.swift`（自家写剪贴板的唯一出口；`write(string:record:)` 把本 App 生成的新文字同时记进剪贴板历史）、`Subprocess.swift`（进程外跑系统命令行工具：更新的 ditto / codesign、系统命令的 pmset / osascript、kill 的 ps / lsof、浏览历史的 sqlite3，还有剪贴板后台识字的子进程（本 App 带 `--ocr`）；要的输出写临时文件，不受 64 KB 管道缓冲限制；可给环境变量、超时、优先级；一直跑着的按行交输出 `lines`，2026-11-17 专注模式的 log stream）、`Style.swift`（Whisker 刻度：圆角、七条弹簧曲线、中性色 / 家族色、输入框 `InputBox`、复制对勾停留、卡片表面 `CardSurface`、增强对比度的选中描边 `contrastSelectionBorder`、发丝线 `Hairline` / `hairlineBorder`、主按钮 `BrandButtonStyle`、种类色块、键帽、面板描边、面板内浮层的阴影 `floatingShadow`、空状态 `EmptyState`（剪贴板、翻译浮窗、翻译历史共用，2026-10-12 视觉对齐））、`HoverTracker.swift`（列表行悬停：`.activeAlways` 追踪区，非激活浮层里代替 `onHover`；翻译历史、启动器行共用；剪贴板列表用同文件的 `ListHoverTracker`：整块列表一块追踪区，2026-11-23）、`ListReveal.swift`（列表选中跟随滚动：`ListReveal.target` 纯函数按前缀和给目标 y，`RevealsSelection` 接管 `.scrollPosition`、按上次滚动的终点判断、停下没到补滚一次；剪贴板、启动器、翻译历史共用，第 10 批）、`CommandTextField.swift`（单行输入框：方向键 / 回车 / Tab / Esc 走 doCommandBy，对话框输入框、`maxLength`）、`BarNotice.swift`（剪贴板面板、启动器底栏左边的就地提示）、`SearchLine.swift`（剪贴板面板、启动器顶上的搜索线：线头符号定宽、左右内边距，两块面板同一个，2026-10-12 视觉对齐）、`Accent.swift`（强调色：跟随系统 + 8 色、配色计算、根视图的 `.appAccent()`）、`InterfaceLanguage.swift`（界面语言：跟随系统 / 简体中文 / English 的存法、升级上来的保持中文，2026-11-15，§10「多语言」）、`Island.swift`（刘海岛：全局轻提示，替换原来的 Toast；2026-10-26 起能悬停展开、带按钮，点刘海 / 快捷键能叫出来，§10「刘海岛交互」；`Island.announce` 是 VoiceOver 主动播报的唯一入口；第五轮体检 H1 拆出 `Island+Activity.swift`（活动、慢的进行中缩进耳朵）、`Island+Board.swift`（那一张和键盘）、`Island+Notch.swift`（听刘海和鼠标、岛的家：显示在哪块屏、画出来的刘海）、`IslandView.swift`（岛的画面和它用的几件））、`IslandBoard.swift`（刘海岛的「那一张」：一排快捷动作 + 最近 10 条提示，2026-10-26；2026-11-13 起最上面列着正在进行的活动、2026-11-14 第 7 批起又不列了）、`IslandActivity.swift`（刘海岛的活动：一直挂着的状态，刘海屏上收起时挂在两侧耳朵上；模型、先后和读数的纯函数、耳朵的画法，2026-11-13，§10「刘海岛扩展」）、`IslandMenuItem.swift`（没有刘海屏时活动挂在菜单栏右边的那一项，2026-11-13）、`SystemNotices.swift`（刘海岛上的系统一瞬提示：电源、电量、耳机、网络，开着才监听，2026-11-13）、`PublicLinks.swift`（公开网址 `kittytools://` 的入口：认发送方、问一次、限频、把别的程序推来的提示放上岛；来源名单，2026-12-09 issue #78，§10「外部推送上岛」）、`NotifyLink.swift`（`kittytools://notify` 拆网址、收拾字、能打开什么、限频的纯函数）、`Chime.swift`（刘海岛的几声提示音：整点报时、日程开始、睡眠模式打开；录着时不响、专注模式时只有睡眠那一声响，锁着屏 / 会话切走时也只有睡眠那一声响（第七轮体检 U4），2026-11-17，§10「专注模式」第 3 批）、`SystemFocus.swift`（系统现在开着哪个专注模式：常驻 `log stream` 读系统日志、起来时往回查一次；刘海两边的开 / 关提示，告诉提醒；读日志的几个纯函数，2026-11-17，§10「专注模式」）、`NowPlaying.swift`（刘海岛的正在播放：连包里的 XPC 服务 `KittyToolsNowPlaying`、把它推来的快照变成岛上的活动、替按钮发命令；进度、上不上耳朵、收拾快照的纯函数，2026-11-13，§10「刘海岛扩展」第 2 期）、`MediaKeys.swift`（音量 / 亮度键换成刘海岛上的提示：第二处事件拦截，单独的线程）、`DisplayBrightness.swift`（内建屏亮度的读写，私有 DisplayServices）、`NextEvent.swift`（刘海岛上的下一个日程：EventKit 读日历、开始前 10 分钟（可选 1 / 5 / 10 / 15）挂成活动、开始后再挂 5 分钟、会议链接）、`OutputVolume.swift`（系统输出音量的读写和输出设备的图标：公开的 CoreAudio，播放卡片的音量滑杆用）、`NowPlayingWire.swift`（App 和服务之间的约定：协议、命令号、快照，和服务那份逐字一样）、`StatusItem.swift`（菜单栏图标与菜单，NSStatusItem，Whisker D 的呼吸 / 弹一下；`MenuExtra`：菜单栏和启动器内置动作共用的非热键项）、`ActionMenu.swift`（剪贴板 ⌘K、剪贴板筛选面板、剪贴板多选的收藏夹列表、启动器 ⌘K、翻译历史 ⌘K 共用的动作菜单：分节、一级子列表、共用过滤 `filter`（子串 + 拼音前缀），体检 C3 C4）、`SymbolImage.swift`（符号名 → 图：`kitty.` 开头的取资源目录 `FeatureIcons/` 里自画的功能图标，其余 SF Symbols；SwiftUI `Image(symbol:)`、AppKit `NSImage.symbol(_:)`，2026-10-30，§10「功能图标」）、`FirstNonNil.swift`（`Sequence.firstNonNil`：代替会转两次的 `lazy.compactMap(…).first`，2026-11-06 闪退）、`DistributedObserver.swift`（听一条分布式通知、注册成 deliverImmediately：本 App 不在前台时默认的会被系统攒着；锁屏 / 解锁、辅助功能授权名单变了，2026-11-27）、`ScreenWake.swift`（屏幕醒没醒着：锁屏、熄屏、切走用户时停常驻动画，2026-12-09 设置焕新 B6）、`WindowVisibility.swift`（所在窗口看不看得见：收起、被挡住时停 TimelineView，5b E6）、`Touchpad.swift`（触控板触点的私有框架桥，2026-11-28 从启动台拆出来：96 字节触点、几个识别器各订一份（框架线程上按不可变快照交）、按传感器尺寸只认触控板、醒来和插拔时重新枚举）、`Ticker.swift`（每秒在变的一行读数的图层画法，代替 numericText：整行排一次、按字切成一块块图层，每秒只滚变了的数字；状态屏告示上的小字和录制 HUD 的计时共用，2026-10-11 从 `StatusScreen/StatusTicker.swift` 挪过来） |
+| `App/` | `LmToolsApp.swift`（入口 `@main enum Main`：带 `--ocr <图片路径>` 起的是剪贴板后台识字的子进程，`--prepare-ocr` 在子进程用合成图准备模型；两者都不启动 App。否则启动 `LmToolsApp`，唯一的 scene 是不插入菜单栏的 MenuBarExtra，菜单栏图标在 `Shell/StatusItem.swift`）、`AppDelegate.swift`（单实例检查、组装对象、生命周期、退出和锁屏清理；第五轮体检 H1 起主文件只留存储属性和建它们的那几段，方法按概念拆在同目录的 `AppDelegate+Lifecycle.swift`（启动接线、按功能开关起停、退出收尾）、`+Entry.swift`（各面板的开关、全局动作 / 菜单栏 / 启动器内置动作的分发、打开设置）、`+Notes.swift`（便签的入口）、`+Translate.swift`（输入 / 划词 / 替换 / 复制即译）、`+Screenshot.swift`（截图框选、长截图、出图、截图历史和标注遮罩、截图类共用的冻结与框选）、`+ShotText.swift`（截图翻译、识字）、`+Recording.swift`（录屏、录音）、`+StatusMenu.swift`（菜单栏菜单）、`+PasteQueue.swift`（剪贴板的粘贴队列：开始、听到 ⌘V 换下一条、「粘贴下一条」、停，岛和菜单栏角标，第七轮体检 N9）、`+Startup.swift`（欢迎引导、单实例让位、备份时机、开库））、`Updater.swift`（应用内更新，D8；产品体检 P1 起开着「抢先体验」也认预发布）、`CrashReport.swift`（闪退之后：启动后找本 App 的新崩溃报告、解析出异常和崩溃线程的前几帧，产品体检 P2）、`Log.swift`（统一日志 os.Logger，不记密钥、URL、剪贴板正文） |
+| `Shell/` | `OverlayPanel.swift`、`LaunchSteal.swift`（呼出面板前点开的慢 App 启动完抢走键盘时拿回来、前台还给原 App，OverlayPanel 和启动台各一次呼出一份，2026-12-08 §10「面板焦点」）、`Plugin.swift`（插件的声明：分组、要的授权和现查、添加状态跟不跟同步、介绍页的几行，2026-11-17 §10「插件页改版」）、`HomePanel.swift`（主界面：左键点菜单栏图标打开的那块面板，全部功能一格一格排，分节和菜单同一份；纯函数 `enum Home` + 模型 + 视图，2026-10-29，§10「主界面」）、`WhatsNew.swift`（新功能标记：这一版新加的功能在菜单、主界面、设置侧栏和设置页里那一节挂「新」，清单 + 本机记账 + 规则的纯函数，`NewDot` / `NewTag` 两个小视图；2026-11-05，§10「新功能标记」）、`Feature.swift`（功能开关：十个功能各自能整个关掉（2026-11-04 加了提醒），和设置侧栏的页同名；程序坞预览默认关，`defaultOn`；新装第一次启动只开四个，`seedNewInstall`；2026-10-21，§10「功能开关」「功能管理」）、`FilePanel.swift`（从不激活本 App 的地方开系统的存储 / 打开面板：请求激活 + 面板提到 `.modalPanel` 拿到最前，关掉后还前台；2026-10-18 macOS 27 上激活被驳回、面板开在后面「点了没反应」后加）、`TransientPanel.swift`（用时再建、收起后放掉的浮层：两张 ⌘Y 大卡由它拿着，第二轮体检 M3）、`Memory.swift`（让分配器把空页还给系统，M4；空闲回收的计时 `Memory.IdleTimer`，2026-10-07）、`HotKeyCenter.swift`、`SecureInputRelease.swift`（安全输入「帮我关掉」：后台用辅助功能把被留着的浏览器、开着的 1Password 8 / Bitwarden 那张网页设成焦点、切过去等它放掉、切回来，2026-12-11）、`HotKeyRecorder.swift`、`ModifierTaps.swift`（连按两下修饰键的状态机，2026-11-06）、`HotKeyBlock.swift`（在哪些 App 里停用快捷键：名单的存法和「此刻停哪些」的纯函数，2026-11-10，§10「按 App 停用快捷键」）、`MouseButtons.swift`（中键、侧键当快捷键：键和绑定的写法、按下抬起成对的纯状态、第八处事件拦截，单独的线程；2026-12-13，§10「鼠标按键」）、`Permissions.swift`（辅助功能、屏幕录制、文件和文件夹授权、麦克风（录屏第 4 批）；自动化被拒时打开系统设置）、`Paster.swift`（自家写剪贴板的唯一出口；`write(string:record:)` 把本 App 生成的新文字同时记进剪贴板历史）、`Subprocess.swift`（进程外跑系统命令行工具：更新的 ditto / codesign、系统命令的 pmset / osascript、kill 的 ps / lsof、浏览历史的 sqlite3，还有剪贴板后台识字的子进程（本 App 带 `--ocr`）；要的输出写临时文件，不受 64 KB 管道缓冲限制；可给环境变量、超时、优先级；一直跑着的按行交输出 `lines`，2026-11-17 专注模式的 log stream）、`Style.swift`（Whisker 刻度：圆角、七条弹簧曲线、中性色 / 家族色、输入框 `InputBox`、复制对勾停留、卡片表面 `CardSurface`、增强对比度的选中描边 `contrastSelectionBorder`、发丝线 `Hairline` / `hairlineBorder`、主按钮 `BrandButtonStyle`、种类色块、键帽、面板描边、面板内浮层的阴影 `floatingShadow`、空状态 `EmptyState`（剪贴板、翻译浮窗、翻译历史共用，2026-10-12 视觉对齐））、`HoverTracker.swift`（列表行悬停：`.activeAlways` 追踪区，非激活浮层里代替 `onHover`；翻译历史、启动器行共用；剪贴板列表用同文件的 `ListHoverTracker`：整块列表一块追踪区，2026-11-23）、`ListReveal.swift`（列表选中跟随滚动：`ListReveal.target` 纯函数按前缀和给目标 y，`RevealsSelection` 接管 `.scrollPosition`、按上次滚动的终点判断、停下没到补滚一次；剪贴板、启动器、翻译历史共用，第 10 批）、`CommandTextField.swift`（单行输入框：方向键 / 回车 / Tab / Esc 走 doCommandBy，对话框输入框、`maxLength`）、`BarNotice.swift`（剪贴板面板、启动器底栏左边的就地提示）、`SearchLine.swift`（剪贴板面板、启动器顶上的搜索线：线头符号定宽、左右内边距，两块面板同一个，2026-10-12 视觉对齐）、`Accent.swift`（强调色：跟随系统 + 8 色、配色计算、根视图的 `.appAccent()`）、`InterfaceLanguage.swift`（界面语言：跟随系统 / 简体中文 / English 的存法、升级上来的保持中文，2026-11-15，§10「多语言」）、`Island.swift`（刘海岛：全局轻提示，替换原来的 Toast；2026-10-26 起能悬停展开、带按钮，点刘海 / 快捷键能叫出来，§10「刘海岛交互」；`Island.announce` 是 VoiceOver 主动播报的唯一入口；第五轮体检 H1 拆出 `Island+Activity.swift`（活动、慢的进行中缩进耳朵）、`Island+Board.swift`（那一张和键盘）、`Island+Notch.swift`（听刘海和鼠标、岛的家：显示在哪块屏、画出来的刘海）、`IslandView.swift`（岛的画面和它用的几件））、`IslandBoard.swift`（刘海岛的「那一张」：一排快捷动作 + 最近 10 条提示，2026-10-26；2026-11-13 起最上面列着正在进行的活动、2026-11-14 第 7 批起又不列了）、`IslandActivity.swift`（刘海岛的活动：一直挂着的状态，刘海屏上收起时挂在两侧耳朵上；模型、先后和读数的纯函数、耳朵的画法，2026-11-13，§10「刘海岛扩展」）、`IslandMenuItem.swift`（没有刘海屏时活动挂在菜单栏右边的那一项，2026-11-13）、`SystemNotices.swift`（刘海岛上的系统一瞬提示：电源、电量、耳机、网络，开着才监听，2026-11-13）、`PublicLinks.swift`（公开网址 `lmtools://` 的入口：认发送方、问一次、限频、把别的程序推来的提示放上岛；来源名单，2026-12-09 issue #78，§10「外部推送上岛」）、`NotifyLink.swift`（`lmtools://notify` 拆网址、收拾字、能打开什么、限频的纯函数）、`Chime.swift`（刘海岛的几声提示音：整点报时、日程开始、睡眠模式打开；录着时不响、专注模式时只有睡眠那一声响，锁着屏 / 会话切走时也只有睡眠那一声响（第七轮体检 U4），2026-11-17，§10「专注模式」第 3 批）、`SystemFocus.swift`（系统现在开着哪个专注模式：常驻 `log stream` 读系统日志、起来时往回查一次；刘海两边的开 / 关提示，告诉提醒；读日志的几个纯函数，2026-11-17，§10「专注模式」）、`NowPlaying.swift`（刘海岛的正在播放：连包里的 XPC 服务 `LmToolsNowPlaying`、把它推来的快照变成岛上的活动、替按钮发命令；进度、上不上耳朵、收拾快照的纯函数，2026-11-13，§10「刘海岛扩展」第 2 期）、`MediaKeys.swift`（音量 / 亮度键换成刘海岛上的提示：第二处事件拦截，单独的线程）、`DisplayBrightness.swift`（内建屏亮度的读写，私有 DisplayServices）、`NextEvent.swift`（刘海岛上的下一个日程：EventKit 读日历、开始前 10 分钟（可选 1 / 5 / 10 / 15）挂成活动、开始后再挂 5 分钟、会议链接）、`OutputVolume.swift`（系统输出音量的读写和输出设备的图标：公开的 CoreAudio，播放卡片的音量滑杆用）、`NowPlayingWire.swift`（App 和服务之间的约定：协议、命令号、快照，和服务那份逐字一样）、`StatusItem.swift`（菜单栏图标与菜单，NSStatusItem，Whisker D 的呼吸 / 弹一下；`MenuExtra`：菜单栏和启动器内置动作共用的非热键项）、`ActionMenu.swift`（剪贴板 ⌘K、剪贴板筛选面板、剪贴板多选的收藏夹列表、启动器 ⌘K、翻译历史 ⌘K 共用的动作菜单：分节、一级子列表、共用过滤 `filter`（子串 + 拼音前缀），体检 C3 C4）、`SymbolImage.swift`（符号名 → 图：`lm.` 开头的取资源目录 `FeatureIcons/` 里自画的功能图标，其余 SF Symbols；SwiftUI `Image(symbol:)`、AppKit `NSImage.symbol(_:)`，2026-10-30，§10「功能图标」）、`FirstNonNil.swift`（`Sequence.firstNonNil`：代替会转两次的 `lazy.compactMap(…).first`，2026-11-06 闪退）、`DistributedObserver.swift`（听一条分布式通知、注册成 deliverImmediately：本 App 不在前台时默认的会被系统攒着；锁屏 / 解锁、辅助功能授权名单变了，2026-11-27）、`ScreenWake.swift`（屏幕醒没醒着：锁屏、熄屏、切走用户时停常驻动画，2026-12-09 设置焕新 B6）、`WindowVisibility.swift`（所在窗口看不看得见：收起、被挡住时停 TimelineView，5b E6）、`Touchpad.swift`（触控板触点的私有框架桥，2026-11-28 从启动台拆出来：96 字节触点、几个识别器各订一份（框架线程上按不可变快照交）、按传感器尺寸只认触控板、醒来和插拔时重新枚举）、`Ticker.swift`（每秒在变的一行读数的图层画法，代替 numericText：整行排一次、按字切成一块块图层，每秒只滚变了的数字；状态屏告示上的小字和录制 HUD 的计时共用，2026-10-11 从 `StatusScreen/StatusTicker.swift` 挪过来） |
 | `Storage/` | `Database.swift`、`Backup.swift`（数据库的每日备份 `Backup` + 打不开时的恢复 `Recovery`，第二轮体检 S2）、`Keychain.swift`、`Prefs.swift`、`SettingsArchive.swift`（设置与数据的导出与导入：文件格式、读文件时的校验、整类替换 / 按 id 合并、密钥的加解密，片段 / 文字收藏 / 生词本的导出，2026-10-07；2026-10-12 加第七类「便签」`NoteEntry`、格式 2：逐条宽松解码、按编号并进便签库）、`SettingsBackup.swift`（设置与数据的每日自动备份：导出文件每天存一份、导入前存一份，起名、列出、写、轮换，2026-10-08）、`SyncRecords.swift`（全局同步里一条一条的数据的合并规则和文件写法：账本比出本机改动、版本钟、墓碑、后改的赢，纯函数；2026-10-23）、`SyncLedger.swift`（`SyncSource` 协议：仓库交出该同步的那份、落合并结果；账本存法，2026-10-24）、`SettingsSync.swift`（设置、全局快捷键、功能开关接进全局同步：一项一条、留在本机的键、透传，2026-10-24）、`WebDAV.swift`（WebDAV 客户端：PROPFIND / GET / PUT / DELETE / MKCOL / MOVE、multistatus 解析、出错分类，issue #18，2026-11-13）（~~`LegacyImport.swift`~~ 2026-09-26 随旧版导入删掉） |
 | `Clipboard/` | `ClipboardWatcher.swift`、`ClipboardStore.swift`、`ClipItem.swift`、`ClipboardFilter.swift`、`ContentForm.swift`、`TextTransform.swift`（⌘K「转换 ›」：大小写、空白、繁简、URL、Base64、JSON 的纯函数，第七轮体检 N1）、`PasteQueue.swift`（⌘K「排成队列」之后每按一次 ⌘V 粘下一条：条目、第几条、前进、粘完、被别人换了就停的纯状态，第七轮体检 N9）、`Search.swift`、`ImageStore.swift`、`OCR.swift`、`OCRPreparationMarkerWatcher.swift`（识字标记和缓存目录被清掉时在后台重新准备，PR #42）、`ClipboardPanelModel.swift`（面板状态与操作：筛选标签、选中 / 多选、键盘命令、粘贴 / 复制 / 删除撤销栈、⌘K）、`ClipboardPanelView.swift`、`ClipRowView.swift`、`LensView.swift`（透镜：选中行原地展开的预览）、`PreviewView.swift`、`Dialogs.swift`、`Snippet.swift`（片段占位符展开）、`LinkPreview.swift`（链接富预览：按块读网页 og 标签、isFetchable、内存缓存；头图的缩略图空闲时丢掉、照留着的字节重解）、`QuickLookView.swift`（⌘Y 放大预览）、`ClipDrag.swift`（行拖到别的 App：AppKit 拖放会话 + 行首图标块和标题的预览，体检 D3）、`ClipPress.swift`（行和卡共用的按下手势：点按、拖出去、按着变暗，issue #88）、`ClipBar.swift`（状态栏两半和空态：列表的底栏、卡片样式的顶栏共用，issue #88）、`ClipShelfView.swift`（卡片样式的根视图：顶栏 + 一排卡，屏幕底部横跨，issue #88）、`ClipCard.swift`（卡片样式的一张卡，issue #88） |
 | `Translate/` | `TranslateCoordinator.swift`、`TranslateService.swift`（服务列表与配置：内置 8 家可删可加回、自建 AI 实例、厂商预设）、`Language.swift`（应用内语言（30 种，第四轮体检 X1）、语种检测、源 / 目标解析）、`LongText.swift`（长文分段翻译：大模型原文太长时按段切开、依次翻，X2）、`SelectionReader.swift`、`SourceTextView.swift`（多行输入框：翻译原文、剪贴板编辑正文 / 新建片段、便签的快速记一条；便签的正文不用它，用 `Notes/NoteTextView.swift`）、`HTTP.swift`（JSON POST、SSE 读取、中文错误信息）、`SSE.swift`、`Providers/`（`FreeProviders.swift`（不用 key 的系统翻译、有道词典，2026-11-05；公开免费的哔哩哔哩 Index，2026-11-27）、`Zhipu.swift`、`AIService.swift`（OpenAI 兼容 / Azure / Anthropic，也给智谱复用流式请求；按地址认厂商的表 `AIVendor`，第 13 批）、`RESTProviders.swift`（百度、有道、Google、DeepL / DeepLX、微软）、`CloudProviders.swift`（火山、腾讯，请求签名）、`Signing.swift`（摘要工具、非流式请求包装））、`TranslatePanelView.swift`、`ProviderCardView.swift`（含服务身份 `ServiceTile`：官方 logo、官网图标或品牌色块，彗星边框、骨架扫光）、`ServiceIcons.swift`（自建 AI 服务的官网图标：推官网、经 `LinkPreview.siteIcon` 取、磁盘缓存，第 13 批）、`ResultText.swift`（结果卡片的正文：普通 Text + 生成中的光标；原 RevealText 的显影第二轮体检第 1c 批拿掉）、`HistoryStore.swift`、`HistoryView.swift`（含历史 ⌘K 的动作和 `HistoryMenu`：导出、清空，浮窗「⋯」菜单 / 历史 ⌘K / 设置 › 翻译共用）、`Speaker.swift`（朗读：收起即停、挑高音质声线；英文单词放有道真人发音、卡片读哪段字、单词卡的读音行，2026-11-05）、`WordLookup.swift`（查词：是不是一个词、系统词典查询与解析（英英、汉语、牛津英汉汉英三种格式）、单词模式示例，D4）、`SentenceExplain.swift`（句子讲解：这句讲不讲、给模型照着写的示例，issue #35）、`DictionaryCardView.swift`（系统词典卡）、`TranslateServiceSync.swift`（翻译服务列表接进全局同步，密钥不同步；2026-10-24）、`ScreenshotRegions.swift`（闭合气泡、按钮、标签的范围探测）、`ScreenshotOverlay.swift`（截图翻译「把译文直接盖回截图上」：按段抹底色、排译文、贴回冻结帧，2026-11-05 PR #5） |
@@ -128,9 +128,9 @@
 | `KeyRemapping/` | （键位映射插件，PR #43，2026-11-22；做法在 §10「键位映射」）`HIDKey.swift`（源键 / 目标键的 HID 用法目录：键帽名、🌐、F1–F24、媒体键）、`HIDKeyMapping.swift`（读写一个键盘服务的 `UserKeyMapping`，纯函数 `plan`：只撤自己写的、和规则一模一样的已有条目算自己的）、`KeyRemapping.swift`（插件的起停、每把键盘的规则、键盘连上 / 断开的 IOKit 通知、移除和退出时撤销）；设置页 `Settings/KeyRemappingTab.swift`（页头下面的演示 `Settings/KeyRemappingDemo.swift`） |
 | `TrackpadGestures/` | （触控板手势插件，issue #59，2026-11-28；拍板和做法在 §10「触控板手势」）`FingerGesture.swift`（识别的纯函数：一个设备上三到五指的轻点 / 长按、单指在四个角的轻点 `FingerGesture`、同一种连着两下算双击 `TapSequence`；改写自 Trackpad Edges（MIT），许可全文 `Resources/trackpad-gestures-LICENSE.txt`）、`TrackpadGestureBindings.swift`（十七种手势各绑了什么：全局动作或启动器命令，偏好里一行一种、认不出的行原样留着；系统的三指手势占没占着 `TrackpadSystemConflicts`）、`TrackpadGestures.swift`（`Shell/Touchpad` 的订阅者：框架线程上的识别器 `GestureTracker`、主线程上轻点 / 双击怎么分 `TapDispatch`、角落的一下让给系统的点按 `ClickYield`、边缘滑动发键打触感、跟着插件和绑定订 / 退订）、`EdgeSlides.swift`（边缘滑动每条边做什么、每步距离、触感、细调 `EdgeSlide`，触感节奏 `HapticCadence`，发媒体键 / 方向键 `EdgeEffect.perform`；2026-11-30 E1、E2）、`EdgePointer.swift`（边缘滑动时钉住指针：第六处事件拦截，`PointerPin` 纯状态 + 拦截线程）、`AppSwitcher.swift`（边缘滑动的切换 App：最近用过的先后 `RecentApps`、一轮 `AppSwitch`（纯的）、面板；E2）；设置页 `Settings/TrackpadGesturesTab.swift`（另有「高级…」：每步距离、触感、细调、切换 App 一排几个） |
 | `SnippetExpand/` | （片段展开，2026-11-22；11-24 起不是插件，2026-12-05 起归功能「片段」；拍板和做法在 §10「片段展开」「片段开关」，规矩在 mac-overlay-panel §11 第五处）`SnippetKeyword.swift`（关键词的规矩：能打出来的字、长度、重名 / 撞前缀 / 全是字母的提醒，纯函数）、`KeyBuffer.swift`（拦截线程上攒的那几个字：哪些键清空、词首、取最长，纯状态）、`KeywordTap.swift`（拦截线程：只听的事件拦截、认出关键词投回主线程、删关键词的 ⌫ 带记号）、`SnippetExpander.swift`（主线程：跟着「打关键词展开片段」、片段这个功能、授权和关键词起停；展不展开、输入法组字、删再粘贴并还原剪贴板、便签正文里就地换、带填空的交给剪贴板面板）。设置在 设置 › 片段 `Settings/SnippetsTab.swift` + `Settings/SnippetExpandSection.swift`（「关键词」一组 + 「高级…」里不展开的 App）；关键词存在片段上（`ClipItem.keyword`，clips.keyword 列） |
-| `macos/KittyToolsNowPlaying/` | 正在播放服务 target（XPC，不在 `KittyTools/` 里，2026-11-13 刘海岛扩展第 2 期）：`main.swift`（入口、`NSXPCListener`、合并通知再读、推给 App、替 App 发命令）、`MediaRemote.swift`（全仓库唯一碰私有框架 MediaRemote 的文件：读、通知、封面、支持的命令）、`NowPlayingWire.swift`（和 App 那份逐字一样的约定）；设置在 `Config/NowPlaying.xcconfig`、`NowPlaying-Info.plist` |
-| `macos/KittyToolsFinder/` | 访达扩展 target（不在 `KittyTools/` 里）：`FinderMenu.swift`（只画菜单，点了用 App 的网址交过去）；设置在 `Config/Finder.xcconfig`、`Finder-Info.plist`、`Finder.entitlements` |
-| `Screenshot/` | `ScreenCapture.swift`（逐屏冻结帧 + 同一刻的窗口 Z 序快照）、`RegionSelector.swift`（框选会话、每屏一个遮罩、选区几何纯函数）、`SelectionView.swift`（遮罩画面与交互：图层绘制、窗口悬停、手柄、放大镜、工具栏；第五轮体检 H1 按原来的 MARK 拆出同目录的 `SelectionView+Accessibility.swift`（旁白）、`+Drawing.swift`（画面）、`+Toolbar.swift`、`+Annotations.swift`、`+Text.swift`、`+Output.swift`、`+Mouse.swift`（鼠标、跟手）、`+Keyboard.swift`）、`Redaction.swift`（一键打码：一行字里认手机号、邮箱、卡号、身份证号，识字框换成打码框，2026-11-12）、`ElementFinder.swift`（悬停认窗口里的元素：问指针下那扇窗口的主人这一点上是什么、往上取框；裁剪 / 过滤 / 去重、换层是纯函数，2026-11-08）、`ScreenshotOutput.swift`（PNG、快速保存、另存为）、`PinPanel.swift`（钉图；第二轮体检 F1 起还有「钉住剪贴板里的图」的取图、解码、找位置）、`PinPinch.swift`（钉图的触控板捏合：Kitty 不在前台时系统的捏合到不了钉图，指针停在钉图上时订 `Shell/Touchpad` 的触点、自己认两指张合，2026-12-12）、`LiveText.swift`（实况文本的识别器：钉图选字和拷贝图中文字共用，PR #45）、`Annotation.swift`（标注模型，显示与导出共用 draw，M10）、`EditorToolbar.swift`（HUD 主工具栏 + 样式托盘，M10，Whisker 重做）、`TranslationCard.swift`（截图翻译盖回截图上时放不下的段：选区外的译文卡片，2026-11-08）、`FlyCard.swift`（截图飞入右下角 + 快门声，Whisker S1；录屏第 3 批起录屏的最后一帧也从这里飞，落地多播放符号和时长 `VideoMarks`）、`ScrollCapture.swift`（长截图会话：边框、侧边面板、抓帧循环、自动滚动）、`ScrollStitcher.swift`（长截图拼接，纯逻辑）、`ShotKeys.swift`（截图时能改的 21 个键，2026-11-06）、`AnnotateOverlay.swift`（标注遮罩：整屏压暗、图居中、滚动与缩放、工具栏和样式托盘、出图；长截图按 A 和截图历史里双击都用它，2026-10-26）、`ScrollCanvas.swift`（长图画布：只画看得见的那一段 + 标注交互，标注层复用 `AnnotationCanvas`）、`ShotHistory.swift`（截图历史：原图 + 标注 + 缩略图存 <数据目录>/shots/，记录在主库的 shots 表，按天数和总量清理，2026-10-26）、`ShotHistoryWindow.swift`（历史窗口和模型：筛选、按天分组、每条的操作、缩略图缓存）、`ShotHistoryView.swift`（历史窗口的界面：网格 + 预览 + 操作）、`Clothesline.swift`（晾衣绳：面板、什么时候滑下来 / 收起、挂上 / 取下、卡片上的动作，第十族 2026-10-26）、`ClotheslineLayout.swift`（晾衣绳的几何与时机：排法、垂度、菜单栏那一条、收不收，纯函数）、`ClotheslineMotion.swift`（晾衣绳的动作：卡片绕夹子的弹簧摆、绳子被砸 / 被拉的起伏、滑下来的重力，纯值类型；2026-12-09 替掉原来的 verlet 质点绳子 `ClotheslineRope.swift`）、`ClotheslineView.swift`（晾衣绳的内容：绳子、卡片、夹子、悬停和鼠标 `CardMouse`）、`ShotShelf.swift`（CleanShot 式常驻缩略图，Whisker D；录屏第 3 批加视频卡 `ShelfCard.Kind.video`，右键菜单 / 旁白动作同一份 `ShelfCard.menu`）、`SharePicker.swift`（右键「共享…」弹系统的共享面板，挂在另放的 1 点锚点窗口上：常驻缩略图、晾衣绳、截图历史、钉图共用，产品体检 C5 2026-11-27）、`HoverKeyPanel.swift`（常驻缩略图和晾衣绳共用的面板：指针在卡片上停够、指针下面真是它、最近没在别处打字时临时当 key 接 ⌘C / ⌘S / Esc，移开就还；划词取词前 `releaseAll`，第五轮体检 A3 2026-11-18）、`SizeField.swift`（遮罩里的尺寸胶囊：就地输入宽高、比例菜单）、`WindowShot.swift`（单击窗口截下时的透明圆角 + 两层阴影：画面用冻结帧，单独截的那扇窗口只借形状、补别的 App 挡住的地方；第五轮体检 N1，2026-11-19）、`ShotCountdown.swift`（延时截图的倒数：录制 HUD 的倒数态 + 临时 Esc；第五轮体检 N2）、`VideoTrimWindow.swift`（录屏的修剪窗口：系统的修剪条选首尾，交给 `VideoJob.trim` 存成「… 修剪版」，第七轮体检 N5）、`ScreenRecorder.swift`（录屏会话：SCRecordingOutput 先写到同卷、系统不清理的地方再挪进快速保存目录、白名单面板的例外过滤器、选区边框、菜单栏停止项、中断与闪退恢复，录屏第 1 批；第 2 批加倒数、放弃、帧率 / 倒数 / 光标设置；第 3 批挪好后取最后一帧 `poster`；第 4 批按录制条开关配声音 / 麦克风 / 点按（`Options`、`configure`）、开录前问麦克风授权、麦克风断开；录制条（四个开关：系统声音、麦克风、显示点按、显示按键） `RecordBar` 在 `EditorToolbar.swift`、框选是 `SelectionView` 的 `.record` 模式；手测反馈第 1 批起点按圈由 `InputOverlay` 画，`configure` 只管声音，过滤器例外多并一个它的窗口号 `exceptedOwnWindows`）、`RecordingJoin.swift`（录制分段拼接，issue #48：暂停过的录屏是几段系统录制管线写的 mp4，停止时 / 闪退后恢复时拼成一个——视频逐样本原样拷贝、时间戳按源轨道编辑表换算后加上前几段总长（画面不动的那截停在上一帧，不留空编辑段），声音几段排进 composition 解码再编一条连续 AAC；`@concurrent`；起点和时间戳换算是纯函数）、`InputOverlay.swift`（录屏里显示用户的输入，手测反馈第 1 批 2026-10-01：显示点按开着时盖在被录区域上的透明 NSPanel（普通实例、不接鼠标、层级 popUpMenu + 2），global / local 鼠标监听，按下圆盘 / 右键空心环 / 拖动跟随 / 松开涟漪都是 CALayer 动画；坐标换算、形状、哪些自家窗口上不画是纯函数；手测反馈第 2 批加按键提示：录制条「显示按键」开着时同一块窗口底部居中的 HUD 胶囊，global / local 的 keyDown 监听（global 要辅助功能授权），键名复用 `HotKey.display`，内容和停手清空是纯状态 `Keys`，位置是纯函数；显示点按 / 显示按键任一开着就建窗口）、`RecordingHUD.swift`（录制 HUD：倒数 / 录制中两态、红点呼吸、计时、放弃两下、停止，普通 NSPanel 状态栏层级、能拖，录屏第 2 批；第 4 批录制态加只读声音状态（系统声音 / 麦克风，开录时的麦克风断开变橙）；录音第 5 批加录音形态 `medium = .audio`：电平 `LevelMeter`、暂停 / 继续、「没听到声音」、底部居中从底边长出来；手测反馈第 3 批加录音的待录态 `State.ready`：[系统声音][麦克风] ｜ [✕][●]，来源开关读写 `Prefs.audioRecordSource`，开始后原地换成录制态；第七轮体检 N8 录音计时下面写这次用的麦克风）、`MicrophoneCapture.swift`（只录麦克风的录法，第七轮体检 N8：AVCaptureSession + 选的那个麦克风 + AVCaptureAudioFileOutput 写 m4a，暂停续写、连接上的电平、出错自己收好文件；要边录边转时同一个会话另挂一路 Float32 样本交给 `LiveHooks.listen`）、`VideoExport.swift`（录屏转成 GIF，录屏录音第 7 批：15 fps、宽 ≤ 960、最长前 60 s，`AVAssetImageGenerator` 逐帧取、`CGImageDestination` 逐帧编（关全局调色板）、`@concurrent`；帧时刻 / 输出尺寸 / 存盘名是纯函数；常驻缩略图的 GIF 卡是 `ShelfCard.Kind.gif`，入口是视频卡的「转成 GIF」`ShelfCard.convertToGIF`）、`AudioRecorder.swift`（录音会话，录音第 5 批：AVAudioRecorder 录 m4a（第七轮体检 N8 起换成 `MicrophoneCapture`）、授权、暂停续写、20 Hz 电平与 `Levels` 历史、「没听到声音」、中断（系统睡眠 / 输入设备断开 / 磁盘）、停止后画波形 poster；收尾挪文件、闪退恢复、结果岛、菜单栏停止项和录屏共用 `ScreenRecorder` 的 `settle` / `recover` / `summary` / `makeStopItem`（`ScreenRecorder.Medium`），常驻缩略图的录音卡是 `ShelfCard.Kind.audio`；第 6 批加来源 `Source`（麦克风 / 系统声音 / 两者），后两种用 `ScreenRecorder` 的只录声音模式 `audioOnly` 当引擎，电平由它的样本回调算好投过来；手测反馈第 3 批分成两个阶段：`open()` 待录只出控制条，`start()` 才读来源、问 `allowsStart`、开录） |
+| `macos/LmToolsNowPlaying/` | 正在播放服务 target（XPC，不在 `LmTools/` 里，2026-11-13 刘海岛扩展第 2 期）：`main.swift`（入口、`NSXPCListener`、合并通知再读、推给 App、替 App 发命令）、`MediaRemote.swift`（全仓库唯一碰私有框架 MediaRemote 的文件：读、通知、封面、支持的命令）、`NowPlayingWire.swift`（和 App 那份逐字一样的约定）；设置在 `Config/NowPlaying.xcconfig`、`NowPlaying-Info.plist` |
+| `macos/LmToolsFinder/` | 访达扩展 target（不在 `LmTools/` 里）：`FinderMenu.swift`（只画菜单，点了用 App 的网址交过去）；设置在 `Config/Finder.xcconfig`、`Finder-Info.plist`、`Finder.entitlements` |
+| `Screenshot/` | `ScreenCapture.swift`（逐屏冻结帧 + 同一刻的窗口 Z 序快照）、`RegionSelector.swift`（框选会话、每屏一个遮罩、选区几何纯函数）、`SelectionView.swift`（遮罩画面与交互：图层绘制、窗口悬停、手柄、放大镜、工具栏；第五轮体检 H1 按原来的 MARK 拆出同目录的 `SelectionView+Accessibility.swift`（旁白）、`+Drawing.swift`（画面）、`+Toolbar.swift`、`+Annotations.swift`、`+Text.swift`、`+Output.swift`、`+Mouse.swift`（鼠标、跟手）、`+Keyboard.swift`）、`Redaction.swift`（一键打码：一行字里认手机号、邮箱、卡号、身份证号，识字框换成打码框，2026-11-12）、`ElementFinder.swift`（悬停认窗口里的元素：问指针下那扇窗口的主人这一点上是什么、往上取框；裁剪 / 过滤 / 去重、换层是纯函数，2026-11-08）、`ScreenshotOutput.swift`（PNG、快速保存、另存为）、`PinPanel.swift`（钉图；第二轮体检 F1 起还有「钉住剪贴板里的图」的取图、解码、找位置）、`PinPinch.swift`（钉图的触控板捏合：Lm 不在前台时系统的捏合到不了钉图，指针停在钉图上时订 `Shell/Touchpad` 的触点、自己认两指张合，2026-12-12）、`LiveText.swift`（实况文本的识别器：钉图选字和拷贝图中文字共用，PR #45）、`Annotation.swift`（标注模型，显示与导出共用 draw，M10）、`EditorToolbar.swift`（HUD 主工具栏 + 样式托盘，M10，Whisker 重做）、`TranslationCard.swift`（截图翻译盖回截图上时放不下的段：选区外的译文卡片，2026-11-08）、`FlyCard.swift`（截图飞入右下角 + 快门声，Whisker S1；录屏第 3 批起录屏的最后一帧也从这里飞，落地多播放符号和时长 `VideoMarks`）、`ScrollCapture.swift`（长截图会话：边框、侧边面板、抓帧循环、自动滚动）、`ScrollStitcher.swift`（长截图拼接，纯逻辑）、`ShotKeys.swift`（截图时能改的 21 个键，2026-11-06）、`AnnotateOverlay.swift`（标注遮罩：整屏压暗、图居中、滚动与缩放、工具栏和样式托盘、出图；长截图按 A 和截图历史里双击都用它，2026-10-26）、`ScrollCanvas.swift`（长图画布：只画看得见的那一段 + 标注交互，标注层复用 `AnnotationCanvas`）、`ShotHistory.swift`（截图历史：原图 + 标注 + 缩略图存 <数据目录>/shots/，记录在主库的 shots 表，按天数和总量清理，2026-10-26）、`ShotHistoryWindow.swift`（历史窗口和模型：筛选、按天分组、每条的操作、缩略图缓存）、`ShotHistoryView.swift`（历史窗口的界面：网格 + 预览 + 操作）、`Clothesline.swift`（晾衣绳：面板、什么时候滑下来 / 收起、挂上 / 取下、卡片上的动作，第十族 2026-10-26）、`ClotheslineLayout.swift`（晾衣绳的几何与时机：排法、垂度、菜单栏那一条、收不收，纯函数）、`ClotheslineMotion.swift`（晾衣绳的动作：卡片绕夹子的弹簧摆、绳子被砸 / 被拉的起伏、滑下来的重力，纯值类型；2026-12-09 替掉原来的 verlet 质点绳子 `ClotheslineRope.swift`）、`ClotheslineView.swift`（晾衣绳的内容：绳子、卡片、夹子、悬停和鼠标 `CardMouse`）、`ShotShelf.swift`（CleanShot 式常驻缩略图，Whisker D；录屏第 3 批加视频卡 `ShelfCard.Kind.video`，右键菜单 / 旁白动作同一份 `ShelfCard.menu`）、`SharePicker.swift`（右键「共享…」弹系统的共享面板，挂在另放的 1 点锚点窗口上：常驻缩略图、晾衣绳、截图历史、钉图共用，产品体检 C5 2026-11-27）、`HoverKeyPanel.swift`（常驻缩略图和晾衣绳共用的面板：指针在卡片上停够、指针下面真是它、最近没在别处打字时临时当 key 接 ⌘C / ⌘S / Esc，移开就还；划词取词前 `releaseAll`，第五轮体检 A3 2026-11-18）、`SizeField.swift`（遮罩里的尺寸胶囊：就地输入宽高、比例菜单）、`WindowShot.swift`（单击窗口截下时的透明圆角 + 两层阴影：画面用冻结帧，单独截的那扇窗口只借形状、补别的 App 挡住的地方；第五轮体检 N1，2026-11-19）、`ShotCountdown.swift`（延时截图的倒数：录制 HUD 的倒数态 + 临时 Esc；第五轮体检 N2）、`VideoTrimWindow.swift`（录屏的修剪窗口：系统的修剪条选首尾，交给 `VideoJob.trim` 存成「… 修剪版」，第七轮体检 N5）、`ScreenRecorder.swift`（录屏会话：SCRecordingOutput 先写到同卷、系统不清理的地方再挪进快速保存目录、白名单面板的例外过滤器、选区边框、菜单栏停止项、中断与闪退恢复，录屏第 1 批；第 2 批加倒数、放弃、帧率 / 倒数 / 光标设置；第 3 批挪好后取最后一帧 `poster`；第 4 批按录制条开关配声音 / 麦克风 / 点按（`Options`、`configure`）、开录前问麦克风授权、麦克风断开；录制条（四个开关：系统声音、麦克风、显示点按、显示按键） `RecordBar` 在 `EditorToolbar.swift`、框选是 `SelectionView` 的 `.record` 模式；手测反馈第 1 批起点按圈由 `InputOverlay` 画，`configure` 只管声音，过滤器例外多并一个它的窗口号 `exceptedOwnWindows`）、`RecordingJoin.swift`（录制分段拼接，issue #48：暂停过的录屏是几段系统录制管线写的 mp4，停止时 / 闪退后恢复时拼成一个——视频逐样本原样拷贝、时间戳按源轨道编辑表换算后加上前几段总长（画面不动的那截停在上一帧，不留空编辑段），声音几段排进 composition 解码再编一条连续 AAC；`@concurrent`；起点和时间戳换算是纯函数）、`InputOverlay.swift`（录屏里显示用户的输入，手测反馈第 1 批 2026-10-01：显示点按开着时盖在被录区域上的透明 NSPanel（普通实例、不接鼠标、层级 popUpMenu + 2），global / local 鼠标监听，按下圆盘 / 右键空心环 / 拖动跟随 / 松开涟漪都是 CALayer 动画；坐标换算、形状、哪些自家窗口上不画是纯函数；手测反馈第 2 批加按键提示：录制条「显示按键」开着时同一块窗口底部居中的 HUD 胶囊，global / local 的 keyDown 监听（global 要辅助功能授权），键名复用 `HotKey.display`，内容和停手清空是纯状态 `Keys`，位置是纯函数；显示点按 / 显示按键任一开着就建窗口）、`RecordingHUD.swift`（录制 HUD：倒数 / 录制中两态、红点呼吸、计时、放弃两下、停止，普通 NSPanel 状态栏层级、能拖，录屏第 2 批；第 4 批录制态加只读声音状态（系统声音 / 麦克风，开录时的麦克风断开变橙）；录音第 5 批加录音形态 `medium = .audio`：电平 `LevelMeter`、暂停 / 继续、「没听到声音」、底部居中从底边长出来；手测反馈第 3 批加录音的待录态 `State.ready`：[系统声音][麦克风] ｜ [✕][●]，来源开关读写 `Prefs.audioRecordSource`，开始后原地换成录制态；第七轮体检 N8 录音计时下面写这次用的麦克风）、`MicrophoneCapture.swift`（只录麦克风的录法，第七轮体检 N8：AVCaptureSession + 选的那个麦克风 + AVCaptureAudioFileOutput 写 m4a，暂停续写、连接上的电平、出错自己收好文件；要边录边转时同一个会话另挂一路 Float32 样本交给 `LiveHooks.listen`）、`VideoExport.swift`（录屏转成 GIF，录屏录音第 7 批：15 fps、宽 ≤ 960、最长前 60 s，`AVAssetImageGenerator` 逐帧取、`CGImageDestination` 逐帧编（关全局调色板）、`@concurrent`；帧时刻 / 输出尺寸 / 存盘名是纯函数；常驻缩略图的 GIF 卡是 `ShelfCard.Kind.gif`，入口是视频卡的「转成 GIF」`ShelfCard.convertToGIF`）、`AudioRecorder.swift`（录音会话，录音第 5 批：AVAudioRecorder 录 m4a（第七轮体检 N8 起换成 `MicrophoneCapture`）、授权、暂停续写、20 Hz 电平与 `Levels` 历史、「没听到声音」、中断（系统睡眠 / 输入设备断开 / 磁盘）、停止后画波形 poster；收尾挪文件、闪退恢复、结果岛、菜单栏停止项和录屏共用 `ScreenRecorder` 的 `settle` / `recover` / `summary` / `makeStopItem`（`ScreenRecorder.Medium`），常驻缩略图的录音卡是 `ShelfCard.Kind.audio`；第 6 批加来源 `Source`（麦克风 / 系统声音 / 两者），后两种用 `ScreenRecorder` 的只录声音模式 `audioOnly` 当引擎，电平由它的样本回调算好投过来；手测反馈第 3 批分成两个阶段：`open()` 待录只出控制条，`start()` 才读来源、问 `allowsStart`、开录） |
 | `StatusScreen/` | `StatusPreset.swift`（一个状态：标题、说明、图标、样式、电源、自动结束；自带的三个；偏好里的 JSON 和 `sanitized`）、`InputBlock.swift`（事件拦截，全仓库唯一碰 `CGEvent.tapCreate` 的地方；会话是不是锁着 `isSessionAway`）、`ExitHold.swift`（退出判断：按住 esc / 按住退出提示 2 秒，纯状态）、`Passcode.swift`（退出密码：4–8 位数字、钥匙串里的条目、密码框的输入状态，纯状态）、`StatusScreen.swift`（一次会话：进入、触碰、锁屏时让开、退出、退出后拦截的留守）、`StatusScreenView.swift`（每屏一张全屏面板 `StatusScreenPanel` 和画面）、`StatusEmoji.swift`（动画表情：16 个可选 + 眼睛的清单、静止画面、解帧、按帧换图层内容的播放；素材 `Resources/status-emoji-<id>.heics` 由 `macos/status-emoji.swift` 从 Microsoft Fluent Emoji Animated 转来）、`StatusPicker.swift`（按全局快捷键时先出的选状态面板：一排预览卡片、键盘选择、把选中卡片的位置交给会话让画面从它长到整屏）；规矩见 mac-overlay-panel §11、`StatusPresetSync.swift`（状态屏的状态接进全局同步：一个一条 + 顺序一条；2026-10-24） |
 | `StatusScreen/`（2026-11-05 补） | `EmojiPack.swift`（动画表情包：挑的系统表情有 Fluent 动画版时按对照表 `Resources/emoji-pack.json` 从本仓库 release `emoji-pack-<版本>` 下载、缓存在数据目录 `emoji-pack/`（上限 50 MB，删最久没用的），开关 `Prefs.emojiPackDownloads`；表情包由 `macos/emoji-pack.swift` 生成；2026-11-17 起图标格子那 28 个里除了自带默认项用的六个也从这里下，包里只带 `StatusEmoji.bundled` 和眼睛） |
 | `KeepAwake/` | （保持唤醒，第一个插件，2026-11-12；拍板和做法在 §10「插件与保持唤醒」）`KeepAwakePlan.swift`（纯函数：定时的时段、跨午夜、下一次要变的时刻、启动器「awake …」的解析、剩多久的说法）、`KeepAwake.swift`（执行层：手动的一段和定时，`ProcessInfo.beginActivity`、到点 / 醒来 / 改时间重新算、岛上说一声） |
@@ -159,9 +159,9 @@
 
 **窗口体系**
 - **App 入口与菜单栏**：
-  - `@main enum Main` 先分流 OCR 子进程，普通 GUI 再进入 `KittyToolsApp: App`，用 `@NSApplicationDelegateAdaptor` 挂 AppDelegate，~~唯一的 scene 是 `MenuBarExtra(.menu)`~~（D 阶段：菜单栏图标和菜单改成 AppKit `NSStatusItem`（`Shell/StatusItem.swift`，图标要做动效），这里只留一个不插入菜单栏的 MenuBarExtra 当 scene）。
+  - `@main enum Main` 先分流 OCR 子进程，普通 GUI 再进入 `LmToolsApp: App`，用 `@NSApplicationDelegateAdaptor` 挂 AppDelegate，~~唯一的 scene 是 `MenuBarExtra(.menu)`~~（D 阶段：菜单栏图标和菜单改成 AppKit `NSStatusItem`（`Shell/StatusItem.swift`，图标要做动效），这里只留一个不插入菜单栏的 MenuBarExtra 当 scene）。
   - **原生悬停提示**（2026-11-16，PR #28 SeyoZhou）：GUI 入口在创建 `NSApplication` 前单独注册 `NSInitialToolTipDelay = 600`（毫秒，`Prefs.toolTipDelay`），截图工具栏和其它原生提示仍由 AppKit 显示，等待从系统默认的 1.5 秒降到约 0.6 秒、整个 App 一样。只注册进程内默认值（注册域），不写持久偏好、不进 `Prefs.defaults`（不导出、不同步），OCR 子进程不注册；用户自己 `defaults write` 的应用级或全局值仍优先。此键不是公开 API，系统不认时退回系统默认。本机 macOS 27.0.1 探针（不弹窗、不动鼠标，读 AppKit 私有的 `NSToolTipManager._toolTipDelay`）：不注册 1.5、注册 600 后 0.6；**提示管理器建好之后再注册不生效**（仍是 1.5），所以只能放在 `Main` 里、不能并进 AppDelegate 注册的 `Prefs.defaults`。PR 作者屏上实测首次悬停到提示出现 0.637 / 0.622 秒，默认 1.544 秒；完整 App 的截图工具栏和别的系统版本按 HANDTEST 验。没加开关：系统默认延迟本身不是我们的功能，嫌快的用户可以 `defaults write` 覆盖。
-  - `LSUIElement=YES` 保留：macOS 26 的普通 GUI 入口在 `KittyToolsApp.main()` 前设为 `.regular`，程序坞 / ⌘⇥ 图标从启动起显示并保留到退出；其他系统启动时仍不显示图标。OCR 子进程不走 GUI 入口，不创建 `NSApplication`。
+  - `LSUIElement=YES` 保留：macOS 26 的普通 GUI 入口在 `LmToolsApp.main()` 前设为 `.regular`，程序坞 / ⌘⇥ 图标从启动起显示并保留到退出；其他系统启动时仍不显示图标。OCR 子进程不走 GUI 入口，不创建 `NSApplication`。
   - ~~菜单项：剪贴板历史 / 划词翻译 / 输入翻译 / 复制即译（Toggle）/ 设置… / 退出。快捷键用 `.keyboardShortcut` 显示；热键为空时显示「未设置」。~~ 现状（N15、体检 A26）：按 `HotKeyAction.sections` 分三节，和快捷键页同名同序，每节末尾接那一节的 `MenuExtra`（暂停记录剪贴板、复制即译、有钉图时的两项）；右边是当前生效的快捷键，没设 / 注册失败的留空；最后 设置… / 关于 / 检查更新…（正式版）/ 退出，启动器的内置动作读同一份。
   - 菜单栏图标默认用单色模板图（2026-09-29 第 9 批起设置 › 通用可改成彩色 App 图标或隐藏，见 §12「菜单栏图标手测」）。左键点击直接弹菜单（HIG 做法），去掉 Tauri 版「左键打开主界面」。
 - **`OverlayPanel: NSPanel`**，~~建两个实例~~（现在 5 个：剪贴板面板、剪贴板 ⌘Y 大卡、启动器、启动器 ⌘Y 快速查看、翻译浮窗；细节见 mac-overlay-panel §1）：
@@ -220,12 +220,12 @@
 // 版本号唯一数据源；build-dmg.sh 从产物的 Info.plist 读回
 MARKETING_VERSION = 0.0.1
 CURRENT_PROJECT_VERSION = 1
-APP_BUNDLE_ID = com.yy.kitty-tools.native
+APP_BUNDLE_ID = com.xiaoyi.lm-tools
 PRODUCT_BUNDLE_IDENTIFIER = $(APP_BUNDLE_ID)$(BUNDLE_ID_SUFFIX)
-// .app 名、可执行文件名和显示名（N16，之前叫 Kitty Tools Native）；Tests.xcconfig 的 TEST_HOST 也读它
-APP_PRODUCT_NAME = Kitty Tools
+// .app 名、可执行文件名和显示名（N16，之前叫 Lm Tools Native）；Tests.xcconfig 的 TEST_HOST 也读它
+APP_PRODUCT_NAME = Lm Tools
 PRODUCT_NAME = $(APP_PRODUCT_NAME)
-PRODUCT_MODULE_NAME = KittyTools
+PRODUCT_MODULE_NAME = LmTools
 MACOSX_DEPLOYMENT_TARGET = 15.0
 ARCHS = $(NATIVE_ARCH_ACTUAL)
 SWIFT_VERSION = 6.0
@@ -247,7 +247,7 @@ INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.productivity
 ```
 #include "Base.xcconfig"
 BUNDLE_ID_SUFFIX = .dev
-APP_PRODUCT_NAME = Kitty Tools Dev
+APP_PRODUCT_NAME = Lm Tools Dev
 ```
 
 **`Release.xcconfig`**
@@ -262,13 +262,13 @@ CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO
 - `NSAppTransportSecurity` › `NSAllowsArbitraryLoads = YES`：AI 服务端点由用户填写（可能是 http 的自建服务），和 Tauri 版（reqwest）的行为一致。
 - `NSLocalNetworkUsageDescription`：「用于连接局域网内的大模型翻译服务」。
 - `CFBundleLocalizations = [zh-Hans]`：让系统菜单、弹窗、关于面板显示中文。
-- `KittyBuiltinZhipuKey = $(ZHIPU_BUILTIN_KEY)`：值来自不入库的 `Secrets.xcconfig`（把 `.env` 里 `KITTY_BUILTIN_ZHIPU_API_KEY` 的值抄过去）。
+- `LmBuiltinZhipuKey = $(ZHIPU_BUILTIN_KEY)`：值来自不入库的 `Secrets.xcconfig`（把 `.env` 里 `LM_BUILTIN_ZHIPU_API_KEY` 的值抄过去）。
   - 安全性和 Tauri 版把 key 编进二进制相同：两种都能被提取出来，接受。
   - 仓库是公开的，但这个值不会进 git。
 
 ### 8.2 `macos/build-dmg.sh`（只有路径 B）
 
-以脚本本身为准（发布约束写在它头部注释里），这里不再贴全文。流程：archive → 校验 changelog 有本版条目 → `codesign --verify` → 查 `get-task-allow` → `lipo -archs` → 拷进暂存目录并放 Applications 链接 → 出 DMG（产物名跟 `PRODUCT_NAME` 走：`Kitty Tools_<版本>_arm64.dmg`，卷名 `Kitty Tools`）→ `hdiutil verify` → `ditto -c -k --sequesterRsrc --keepParent` 出 App 内更新用的 `<名字>_<版本>_arm64.zip`，当场解开按 `Updater.requirement` 验签 → 写更新清单 `macos-update.json`（版本号、zip 的下载地址、sha256、大小、发布页；2026-11-09 issue #12）→ 生成 `notes.txt`。
+以脚本本身为准（发布约束写在它头部注释里），这里不再贴全文。流程：archive → 校验 changelog 有本版条目 → `codesign --verify` → 查 `get-task-allow` → `lipo -archs` → 拷进暂存目录并放 Applications 链接 → 出 DMG（产物名跟 `PRODUCT_NAME` 走：`Lm Tools_<版本>_arm64.dmg`，卷名 `Lm Tools`）→ `hdiutil verify` → `ditto -c -k --sequesterRsrc --keepParent` 出 App 内更新用的 `<名字>_<版本>_arm64.zip`，当场解开按 `Updater.requirement` 验签 → 写更新清单 `macos-update.json`（版本号、zip 的下载地址、sha256、大小、发布页；2026-11-09 issue #12）→ 生成 `notes.txt`。
 
 几个选择：
 - DMG 格式用 ULMO（LZMA，2026-12-09 由 UDZO 改）：同一个 0.10.6 的包 17.35 MB → 13.49 MB（−22%），`hdiutil verify` 2.5 → 3.0 s。Apple 文档「Packaging Mac software for distribution」要 UDZO，说的是签名、公证的 Developer ID 映像；路径 B 不签 DMG、不公证，ULMO 在 macOS 10.15 起都能开，最低版本 15 用得上。同时量过 Release 改 `-Osize`：二进制 22.06 → 18.44 MB，但 ULMO 的 DMG 只再小 0.44 MB、更新 zip 小 0.87 MB，没量过速度，不改。
@@ -282,28 +282,28 @@ CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO
 
 - 签名：Apple Development，开 Hardened Runtime，不公证。
 - 用户安装步骤：
-  1. 打开 DMG，把 App 拖进 Applications。和 Tauri 旧版同名：先删掉（或让访达替换）/Applications 里旧版的 `Kitty Tools.app`；从 Kitty Tools Native 升上来的，把旧的 `Kitty Tools Native.app` 也删掉，开机自启可能要在 设置 › 通用 重新打开一次。
+  1. 打开 DMG，把 App 拖进 Applications。和 Tauri 旧版同名：先删掉（或让访达替换）/Applications 里旧版的 `Lm Tools.app`；从 Lm Tools Native 升上来的，把旧的 `Lm Tools Native.app` 也删掉，开机自启可能要在 设置 › 通用 重新打开一次。
   2. 双击时被系统拦下，提示「未打开」。签名是有效的，所以提示不是「已损坏」。
-  3. 到「系统设置 › 隐私与安全性」点「仍要打开」（尝试打开后约 1 小时内有效），然后输入密码。也可以直接执行 `xattr -dr com.apple.quarantine "/Applications/Kitty Tools.app"`。
+  3. 到「系统设置 › 隐私与安全性」点「仍要打开」（尝试打开后约 1 小时内有效），然后输入密码。也可以直接执行 `xattr -dr com.apple.quarantine "/Applications/Lm Tools.app"`。
 - **只有第一次安装要做上面的步骤**；之后走 App 内更新（D8），下载的包不带隔离标记，不用再放行。
 - 比现在的 adhoc 签名好的一点：签名要求绑定在证书上，所以更新后辅助功能授权不会丢。
 
 ### 8.4 路径 A：有 Developer ID（D7 已定不做；仅留作将来入会时的步骤备忘，不写任何文件）
 
 1. Account Holder 在 developer.apple.com 的 Certificates 页面，或 Xcode › Settings › Accounts › Manage Certificates 里，创建 Developer ID Application 证书。
-2. 执行 `xcrun notarytool store-credentials kitty-notary --apple-id <Apple ID> --team-id <TEAM_ID>`，交互输入 App 专用密码。凭据存在钥匙串里，不进仓库。
+2. 执行 `xcrun notarytool store-credentials lm-notary --apple-id <Apple ID> --team-id <TEAM_ID>`，交互输入 App 专用密码。凭据存在钥匙串里，不进仓库。
 3. 新建 `macos/ExportOptions.plist`（`method = developer-id`，`teamID = <TEAM_ID>`）。
 4. 在 `build-dmg.sh` 里做两处改动：
    - 把取 `APP` 的那一行换成 `xcodebuild -exportArchive -exportOptionsPlist … -exportPath "$OUT/export"`，再从导出目录取 App。
-   - 在 `hdiutil verify` 之后追加：`codesign --sign "Developer ID Application" --timestamp "$DMG"` → `xcrun notarytool submit "$DMG" --keychain-profile kitty-notary --wait` → `xcrun stapler staple "$DMG" && xcrun stapler validate "$DMG"` → `spctl -a -vvv -t open --context context:primary-signature "$DMG"`（期望输出 `source=Notarized Developer ID`）。
-5. 当场跑通并验证。公证失败时用 `xcrun notarytool log <submission-id> --keychain-profile kitty-notary` 查原因。
+   - 在 `hdiutil verify` 之后追加：`codesign --sign "Developer ID Application" --timestamp "$DMG"` → `xcrun notarytool submit "$DMG" --keychain-profile lm-notary --wait` → `xcrun stapler staple "$DMG" && xcrun stapler validate "$DMG"` → `spctl -a -vvv -t open --context context:primary-signature "$DMG"`（期望输出 `source=Notarized Developer ID`）。
+5. 当场跑通并验证。公证失败时用 `xcrun notarytool log <submission-id> --keychain-profile lm-notary` 查原因。
 6. 只公证 DMG 这一层。极端情况下（用户把 App 拷出来、卸载 DMG、再离线首次打开）会找不到公证票据，暂不处理。
 7. 从路径 B 切到 A 时签名要求会变：用户需要重新授权一次辅助功能，钥匙串条目也会弹一次访问确认。
 
 ### 8.5 发布
 
 1. 版本和 tag：Phase 1 发布版为 `0.1.0`，tag 是 `macos-v0.1.0`（打在 `main` 分支上，原名 `macos-native`）。原生版的版本号与 Tauri 版的 0.1.x 各自独立。
-2. （2026-09-27 起）在本仓库 github.com/YyAdnBug/kitty-tools 的网页上发**正式 Release**（标 latest，本机没装 `gh`）：tag `macos-v<版本>`，附 `build-dmg.sh` 出的 DMG（首次安装）、`_arm64.zip`（App 内更新下载它）和 `macos-update.json`（App 内更新先读 latest 上的它，不走 API；2026-11-09 起，见 mac-native §7）。和 Tauri 版的仓库无关。~~旧：勾选 pre-release，不要勾 Set as latest release。~~Tauri 的 updater 读的是 `releases/latest/.../latest.json`，一旦被原生版顶成 latest，Tauri 全平台的更新都会 404。
+2. （2026-09-27 起）在本仓库 github.com/xiaoyi0523/Lm-Tools 的网页上发**正式 Release**（标 latest，本机没装 `gh`）：tag `macos-v<版本>`，附 `build-dmg.sh` 出的 DMG（首次安装）、`_arm64.zip`（App 内更新下载它）和 `macos-update.json`（App 内更新先读 latest 上的它，不走 API；2026-11-09 起，见 mac-native §7）。和 Tauri 版的仓库无关。~~旧：勾选 pre-release，不要勾 Set as latest release。~~Tauri 的 updater 读的是 `releases/latest/.../latest.json`，一旦被原生版顶成 latest，Tauri 全平台的更新都会 404。
 3. ~~GitCode：在确认它的 `releases/latest` 会排除预发布版本之前，不在 GitCode 上发布。~~（2026-09-27 废止，同下）（2026-11-25 起）GitHub 发完、核过之后跑 `macos/publish-gitcode.sh macos-v<版本>`，把这个 release 原样搬到 GitCode 镜像、换上那边的清单，给国内用户（§10「GitCode 国内分发」）。
 4. ~~发布后，在 master 工作区执行 `pnpm release:verify`。不修改 `releases/latest.json`。~~（2026-09-27 废止：那是 Tauri 仓库的约束，原生版发在本仓库）
 5. CI：Phase 1 不做。以后需要时用 `macos-15` runner，并 `xcode-select` 到 `Xcode_26.3`，保持和本机同一版本。
@@ -388,7 +388,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
 - 路径的行的 ⌘K（文件搜索的结果、常用里的文件同样）：在终端中打开 ⌘T（设置 › 访达右键「用 App 打开」里排第一的终端，没有就是系统「终端」；
   选中文件开它所在的文件夹）、拷贝文件 ⇧⌘C、复制终端写法的路径 ⌥⌘C（`FinderLink.shellText`）。移到废纸篓只在主文件夹里面给（主文件夹本身、
   它下面的系统文件夹、资源库第一层不给），仍不二次确认，岛上多一个「放回」（`FileMoves.land`，不覆盖）。（并进 0.10.1 时和第五轮体检 U5① 合成一个：岛上的按钮是「撤销」，用 `LauncherModel.putBack`——原处有同名的报错、不覆盖，设置里脚本的「移到废纸篓」同用它）
-- 真机实测（按需，`TEST_RUNNER_KITTY_LIVE_PATH=<报告目录>` 跑 `PathBrowserTests/liveRealFolders()`：Dev 版身份读本机真实文件夹，
+- 真机实测（按需，`TEST_RUNNER_LM_LIVE_PATH=<报告目录>` 跑 `PathBrowserTests/liveRealFolders()`：Dev 版身份读本机真实文件夹，
   只读、不改偏好）：2026-11-18 本机 20 个输入都在 25 ms 内（/usr/bin 第一次 24.6 ms，别的 0.4–4.5 ms），没问过授权时文稿 / 桌面 / 下载、
   日历、别的 App 的容器都只出提示行、没弹框；报告在主检出 `macos/build/research/launcher-path-live-2026-11-18/`。
 - 不加开关（跟着「启动器」）。右栏预览、底部一排图标按钮不做（拍板 1B、8A）；Windows 等 mac 真机试过再跟（拍板 16A）。
@@ -397,7 +397,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
 - 关键词照抄 Alfred、默认全开，不做改关键词 / 逐个开关 / 排除名单；规格在 `mac-whisker/launcher.md`「系统命令」。带对象的 quit / hide / forcequit / eject 是「关键词 空格」模式（同文件搜索：列一次对象、打字只过滤、不记使用）。
 - 执行在 `SystemControl`（面板先收起；单测、截图自检从不真执行）。要 apple-events entitlement + `NSAppleEventsUsageDescription`（强化运行时下没有它，发给别的 App 的 Apple Event 会被静默拒绝），被拒时刘海岛说明并打开 系统设置 › 自动化；其余命令不要新授权。
 - 确认：清倒废纸篓、全部退出、强制退出第一下只上膛，同一行同一个键再按一次才执行。
-- 2026-11-27 产品体检 B3：quit / hide / forcequit / eject / kill / port / open / find 带汉字的中文叫法（提示行原来就认的那几个，`SystemCommands.Verb.aliases`、`FileSearch.aliases`）后面接空格也当关键词——「退出 微信」「文件 报告」「进程 node」，同「提醒 10分钟 喝水」一套规矩（`LauncherCommands.spoken`，搜索一开头在别名换回原关键词之后换）。全拼不算（tuichu 是退出也是推出）。让给：带参数的脚本、网页搜索关键词、后面有词时整句对得上的 App / 内置动作 / 系统命令（「端口 扫描」是那个 App，「退出 kitty」是退出 Kitty Tools，「推出 全」是推出全部磁盘）；只打了「退出 」照样进模式（「退出」两个字本身就对得上退出 Kitty Tools）。「命令」表里那条关掉了、别名改过或清空了的不认（改了以后旧词不再认），别的命令的别名改成这个词时听用户的（别名先换）。
+- 2026-11-27 产品体检 B3：quit / hide / forcequit / eject / kill / port / open / find 带汉字的中文叫法（提示行原来就认的那几个，`SystemCommands.Verb.aliases`、`FileSearch.aliases`）后面接空格也当关键词——「退出 微信」「文件 报告」「进程 node」，同「提醒 10分钟 喝水」一套规矩（`LauncherCommands.spoken`，搜索一开头在别名换回原关键词之后换）。全拼不算（tuichu 是退出也是推出）。让给：带参数的脚本、网页搜索关键词、后面有词时整句对得上的 App / 内置动作 / 系统命令（「端口 扫描」是那个 App，「退出 lm」是退出 Lm Tools，「推出 全」是推出全部磁盘）；只打了「退出 」照样进模式（「退出」两个字本身就对得上退出 Lm Tools）。「命令」表里那条关掉了、别名改过或清空了的不认（改了以后旧词不再认），别的命令的别名改成这个词时听用户的（别名先换）。
 - 2026-11-27 产品体检 C1：普通搜索里 App 那一行在运行时，⌘K（右键同一份）在打开那一节后面多「退出」「隐藏」「强制退出」，执行同带对象模式（`SystemControl`，不记使用、面板先收起），能做哪几样同 `SystemCommands.lists`（`SystemCommands.running(at:)`：按包路径找正在运行的 App，经符号链接装的连解开链接后的路径一起比，退出时用它自己报的路径；隐藏着的不给隐藏）。强制退出照「确认」那一条：第一下只上膛，再按 ↩ 才放行（⌘K 里没有它的键位，确认放在 ↩ 上）。没在运行的不出；带对象模式里不另加。
 
 **启动器新功能（体检第 6 批，2026-09-28，D6 D8 D9 D11 D12）**
@@ -448,7 +448,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
 - 截图拷贝为 PNG 文件（2026-11-06，用户转来：用 USB 对拷线在两台电脑间共用剪贴板时截图粘不过去，对拷线的软件只搬文字和文件；对标贴图工具的「复制图像为文件」）：拍板页 https://claude.ai/artifact/Fbr36YjckBeUPs1UcxKPhJ Q1–Q8「全部按推荐」。设置 › 截图「截图拷贝为　图像｜PNG 文件」，默认图像；选文件时截图里每一种拷贝都只放一个 PNG 文件（拖出目录里新的子文件夹，启动时清空、换日时删一天以前的），剪贴板历史照旧记图片；只做 PNG。Windows 同一套写进 `windows/PLAN-v15.md`。现行约束在 mac-native §5、mac-overlay-panel「截图拷贝为 PNG 文件」，手测 `HANDTEST.md`「截图拷贝为文件」1–7。
 - 2026-11-27 产品体检 C6：设置 › 截图 › 高级 最上面一节「存成 JPG」「Retina 屏按 1 倍大小存」，默认都关（注册的默认值 false，跟着导出导入；`Prefs.screenshotSavesJPEG` / `screenshotSavesOneX`，读它用 `ScreenshotOutput.Format.current`）。截图那条路上照旧先编一份原样的 PNG（历史的原图、角落缩略图手上那份、钉图 / 改标注要它），**落到盘上的那一刻**才按 Format 换（`ScreenshotOutput.exported` / `encode(_:scale:as:)`，主线程外）：快速保存、另存为（面板只给那一种类型）、拷贝成文件（`FileOffer` 记着按下时的格式）、角落缩略图拖出去的那份、截图历史 / 晾衣绳拖出去和共享的那份（不是原样的 PNG 时不克隆原图，照成品重编；做好的那份连同格式记着，换了格式重做）、钉图共享的那份。**拷贝成图像只跟 1 倍**，剪贴板里照旧放 PNG（收图像的程序认 PNG / TIFF，JPG 不是都认；用户要小多半是发出去，1 倍已经小四分之三），剪贴板历史记的就是放进去的那张。JPG 质量 0.85（`jpegQuality`），透明处（窗口截图的阴影、圆角）**铺白**，不改存 PNG（选了 JPG 就给 JPG，后缀和内容对得上）；1 倍用高质量插值缩到点的大小、DPI 写 72。借存过的文件名时扩展名换成现在的格式（`Format.named`）。「截图拷贝为」那一档跟着叫「JPG 文件」。截图历史里存的原图不跟（要清晰）。
 - 2026-11-27 产品体检 C5：角落缩略图、晾衣绳、截图历史（右键和右边那一列）、钉图的右键加「共享…」（录屏 / 录音 / GIF 卡也有），和拷贝、存储同一组。用的是系统的共享面板（`Screenshot/SharePicker.swift`，`NSSharingServicePicker`，服务由系统按文件列，不自己列）；给的一律是文件：存过的给存的那个、没存过的给拖出去的那份（缩略图那份标成拖出去过，卡片走时不删）、录制的给文件本身（历史里给克隆）、钉图先按 Format 写一份进拖出目录。**和拍板的「共享 ▸」子菜单不一样**：macOS 13 起系统的标准共享菜单项就是「共享…」+ 弹出面板（`standardShareMenuItem` 实测是一项「Share…」、没有子菜单，SwiftUI 的 `ShareLink` 放进右键也一样），所以全照系统写成「共享…」。面板挂在点的地方另放的一块 1 点透明小窗口上（层级 popUpMenu、不接鼠标、不当 key），不挂在卡片 / 绳子上：卡片到点滑走、绳子收起时面板会跟着没了；关掉面板或选的服务做完（didShare / didFail）收走，服务一直不回话的最多留 10 分钟（ponytail）。实测（屏外、不当 key 的面板）：右键菜单里那一项建得出来、能用，按文件列出的服务有隔空投送、邮件、信息、备忘录、照片等；把面板挂在屏幕外的视图上会当场收起（didChoose nil），所以真弹出来、点了隔空投送 / 信息能不能起来只能真机看（HANDTEST「产品体检手测」40–44）。
-- 2026-11-27 产品体检 D5：问过屏幕录制授权之后（`Prefs.screenRecordingRequested`，多半是系统设置里打开了、系统让重开时点了「稍后」），截图家族 / 录系统声音被挡下时的岛只给一颗「重新打开本 App」（`Island.Action.relaunch`，同 设置 › 通用 换语言后的 `Updater.relaunch`；不算打开类，点岛本身不退出），系统设置那一页 `Permissions.grant` 已经打开了；没问过时照旧「打开系统设置」（这时是系统框）。两个按钮时展开的卡片放不下标题，所以只给一颗；按钮叫「重新打开本 App」不叫「重新打开 Kitty Tools」，同样是放不下。开录时报没授权（`Reason.denied`）的结果岛同样给它。详情去掉「授权后可能要重新打开本 App」（按钮说清了）；设置 › 通用 授权那一行的说明没按钮，照旧。
+- 2026-11-27 产品体检 D5：问过屏幕录制授权之后（`Prefs.screenRecordingRequested`，多半是系统设置里打开了、系统让重开时点了「稍后」），截图家族 / 录系统声音被挡下时的岛只给一颗「重新打开本 App」（`Island.Action.relaunch`，同 设置 › 通用 换语言后的 `Updater.relaunch`；不算打开类，点岛本身不退出），系统设置那一页 `Permissions.grant` 已经打开了；没问过时照旧「打开系统设置」（这时是系统框）。两个按钮时展开的卡片放不下标题，所以只给一颗；按钮叫「重新打开本 App」不叫「重新打开 Lm Tools」，同样是放不下。开录时报没授权（`Reason.denied`）的结果岛同样给它。详情去掉「授权后可能要重新打开本 App」（按钮说清了）；设置 › 通用 授权那一行的说明没按钮，照旧。
 - 2026-11-27 产品体检 N2（前一半；2026-12-08 第七轮体检 N5 换成 App 里的修剪窗口，`trimInQuickTime` 删了，见下面「第七轮体检新功能」）：视频卡、截图历史、晾衣绳里录屏的菜单加「用 QuickTime Player 修剪」（`VideoExport.trimInQuickTime`：按 bundle id `com.apple.QuickTimePlayerX` 找、`NSWorkspace.open(_:withApplicationAt:)`，找不到照默认 App 打开）——默认播放器换成别的的人照样有修剪；打开后不自动进修剪（在 编辑 › 修剪）。系统自带 App 的名字照写（不算对标）。录音、GIF 没有；应用内选起止点是以后的事。
 - 2026-11-27 产品体检 D6（录屏不录通知横幅）：**不用做**。2026-11-30 实测（macOS 27.0.1，临时探针两路 SCStream 录右上角、中途 osascript 发一条通知）：
   本 App 一开流，通知中心就记「Display sharing state changed to: true」，之后到的通知一律「muted by display state (displayShared)」——不出横幅、
@@ -484,11 +484,11 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
 - 背景：用户让查正式版（0.3.2 本地包，跑了 3 天）`footprint` 342 MB、峰值 510 的构成。只读活进程（两份 memgraph，各停约 3 秒）+ 独立小程序 + 仓库拷贝里跑探针，给了 5 项改法，用户回「全部按推荐」，分批提交。**不是漏**（`leaks` 20 个 / 3 KB；窗口 10 个、面板 3 个、带位图的图层 32 个都对得上）：用过一次就不还的台阶 + 填到上限的缓存 + 堆里空着没还的页。
 - 构成、量法、分批，描边换画法、空闲回收、空闲时放掉识字模型、链接预览的头图，以及便签接进空闲回收（调优 T2）的实现记录和实测数已归档到 `docs/archive/PLAN-batches-2026-10.md`（§10「常驻内存」）；规矩在 mac-whisker §8、mac-clipboard §5「链接预览」、mac-native「测量与诊断」。
 - **PR #39（2026-11-20，外部 PR，作者 DCDYSMRZ）**：设置 › 截图 › 高级 加「空闲时释放识字模型」，**默认开 = 原来的行为**；关掉的模型不放，开着截图或翻译时启动（和刚打开时）就在进程内预热（作者原提交默认关，修正提交改回默认开、只在关掉时预热）。实测（27.0.1）：省第一次识字 0.1–0.3 s；27 上模型在 footprint 的 neural 一类、不计入 phys_footprint，放掉对 phys_footprint 基本没影响（mac-clipboard §1）。下一版更新日志写一句：「设置 › 截图 › 高级 新增「空闲时释放识字模型」，关掉后识字模型一直留着、第一次识字更快」。
-- **下一版更新日志（修复）**：清理 Kitty Tools 的缓存目录后，开着识字相关功能时会在后台重新准备模型，不必重启或等下一次截图识字。 / After Kitty Tools’ cache folder is cleared, the app prepares the model in the background when a text recognition feature is enabled, without waiting for a restart or the next capture.
+- **下一版更新日志（修复）**：清理 Lm Tools 的缓存目录后，开着识字相关功能时会在后台重新准备模型，不必重启或等下一次截图识字。 / After Lm Tools’ cache folder is cleared, the app prepares the model in the background when a text recognition feature is enabled, without waiting for a restart or the next capture.
 - **PR #45（2026-11-23，外部 PR，作者 DCDYSMRZ）**：拷贝图中文字（⌥O、钉图的 O、截图历史、访达右键）先扫码，不再先等 Vision 准备；没码时按 `AppDelegate.usesLiveText` 用系统的实况文本（`Screenshot/LiveText.swift`，和钉图选字共用识别器）——「识字后把同一段里的换行接起来」开着，或 Vision 还没准备好（新装、系统更新后、缓存刚被清的那一分钟）。作者原提交是关着（默认）用实况文本、开着用 Vision，**修正提交反过来**：实况文本的 transcript 自己就按段接好了（同一段的折行接起来，标题、标签、时间各占一行），关着时用它就不是设置说的「一行一行原样」，而一行一行只有 Vision 给得出。实测（macOS 27，13 张图：官网截图中英各 5 张、钉图选字那两张、一张 8 种文字的合成图；探针和逐图输出在会话笔记 `pr-45-probe/`）：实况文本的分段比 Vision 按行框接的好（Vision 接行常把标题、正文、时间粘成一行，一张整页接成了一行），粗体中文标题、「智谱」「Google 翻译」认得对（Vision 认成「EMit」「Zil」「Google is」）；速度相当（中小图快 10–80 ms、整屏慢 100–160 ms），主线程最多卡 13 ms（重活在 `mediaanalysisd`），本进程只多几 MB。实况文本成功但没字就是没字，不为可能的漏字再跑 Vision（第七轮体检 E7 改了：系统的实况文本服务坏了时对任何图都交回空，没字也再用 Vision 认一遍）；机器不支持、报错才退回 Vision；取消不退回、不写剪贴板。结果首尾 trim。访达一批开始时定一次走哪条（中途 Vision 准备好了也不换）。截图翻译、一键打码、剪贴板后台识字照旧只走 Vision（要行框）；#39 的预热、空闲释放和 #42 的标记、缓存恢复不变。ponytail：实况文本没有超时，系统服务一直不答时一直挂着「识别中…」，碰上了再加「几秒没回就退回 Vision」。
 - **下一版更新日志（性能）**：拷贝图中文字时先认二维码 / 条码，不再先等识字模型准备好；打开「识字后把同一段里的换行接起来」时改用系统的实况文本，段落接得更好、字认得更准；识字模型还没准备好时也先用它，不用干等一分钟。 / Capture Text now reads barcodes first without waiting for the text recognition model. With “Join lines in the same paragraph after Capture Text” on, it uses the system’s Live Text, which keeps paragraphs better and reads text more accurately; while the model is still being prepared, it uses Live Text too instead of waiting about a minute.
 - **识字变慢（2026-11-26，用户报「截图翻译识字变得很慢」）**：不是代码改的——开发机磁盘 98% 满，系统每 6 分钟左右做一次紧急清理，编好的识字模型跟着被删，每次清理后的第一次识字现场重编 23–44 s（实测和结论在 mac-clipboard §1「磁盘快满时系统会清掉编好的模型」，探针 `OCRSpeedProbeTests`；0.10.2 同条件一样慢）。修了剪贴板后台识字子进程的超时（60 → 300 s：编到一半被杀、退回主进程又编一遍）；用户拍板「加上说明」：识字过 5 s 还没好、磁盘可用不到 20 GB 时岛上说是系统清掉了模型，带「打开储存空间」。**下一版更新日志（修复）**：磁盘快满、系统清掉了识字模型时，剪贴板图片的后台识字不再半途放弃、在 App 里重来一遍。 / When the disk is nearly full and macOS clears the text recognition model, background text recognition of clipboard images no longer gives up halfway and starts over inside the app. **（新功能）**：磁盘快满、系统清掉了识字模型时，截图翻译和识字等得久会在刘海岛上说明原因，能直接打开储存空间。 / When the disk is nearly full and macOS has cleared the text recognition model, Screenshot Translate and Capture Text now explain the wait in the island, with a button to open Storage Settings.
-- **设置窗关掉后闲下来放掉（2026-11-24）**：美化与提速那一轮量到「各页看两遍后 +110–160 MB、关窗不回落」（改之前就有）。内存探针第 7 节（`TEST_RUNNER_KITTY_MEMORY_PROBE_ONLY=settings`，-O、屏上，17 页各看两遍，跑了 7 次；memgraph 对比）拆开：关窗后比打开前多约 85 MB，其中 ① 留着的窗口（停着的那一页 + 侧栏 + 分栏视图）约 15 MB 堆、3 MB 属性图——`settingsWindow` 原来是 lazy、关了也一直留着；② 第一次打开时系统框架一次性的东西约 20 MB 堆（Swift / ObjC 的类型元数据、SwiftUI 的类型缓存、SF 符号的 CoreSVG、CoreUI），放掉窗口也不还、第二次打开不再涨；③ 默认 malloc zone 里空着没还的页约 30 MB（vmmap 里碎片 40–43%；macOS 27 用的是 xzone，`malloc_zone_pressure_relief` 在这里还不出东西，关窗后、放掉后调都是 0.0 MB）。放掉窗口时那一大块碰巧整页空出来才回落得多，所以同样的操作有时还 8 MB、有时还 39 MB。改：关窗时排一次空闲回收（`SettingsWindow.onClose`），闲下来同全部便签窗口把关着的设置窗整个放掉（`releaseClosedSettingsWindow`，最小化的不放），再打开时重建、导航状态在 `settingsNavigation` 里，还停在原来那页 / 子页。修前修后（同一次跑里「关窗后」→「放掉窗口后」）：第一次 −9.8 / −38.7 / −34.8 / −35.3 / −7.8 / −32.9 / −33.2 MB（中位 −33），之后每次 −3 到 −8 MB。代价：再打开要重建（`NSWindow(contentViewController:)` 那一下把分栏视图、侧栏、整页排一遍），-O 测试宿主（带主线程检查器）约 0.5 s，留着时 1–3 ms——所以等闲下来再放，刚关又开的不用重建。②③ 不改：是系统框架和分配器自己的，App 这边没有接口；③ 那部分以后再分配时会接着用（第二次打开各页看两遍只涨 3–24 MB）。手测 `HANDTEST.md`「设置窗关掉后放掉」。
+- **设置窗关掉后闲下来放掉（2026-11-24）**：美化与提速那一轮量到「各页看两遍后 +110–160 MB、关窗不回落」（改之前就有）。内存探针第 7 节（`TEST_RUNNER_LM_MEMORY_PROBE_ONLY=settings`，-O、屏上，17 页各看两遍，跑了 7 次；memgraph 对比）拆开：关窗后比打开前多约 85 MB，其中 ① 留着的窗口（停着的那一页 + 侧栏 + 分栏视图）约 15 MB 堆、3 MB 属性图——`settingsWindow` 原来是 lazy、关了也一直留着；② 第一次打开时系统框架一次性的东西约 20 MB 堆（Swift / ObjC 的类型元数据、SwiftUI 的类型缓存、SF 符号的 CoreSVG、CoreUI），放掉窗口也不还、第二次打开不再涨；③ 默认 malloc zone 里空着没还的页约 30 MB（vmmap 里碎片 40–43%；macOS 27 用的是 xzone，`malloc_zone_pressure_relief` 在这里还不出东西，关窗后、放掉后调都是 0.0 MB）。放掉窗口时那一大块碰巧整页空出来才回落得多，所以同样的操作有时还 8 MB、有时还 39 MB。改：关窗时排一次空闲回收（`SettingsWindow.onClose`），闲下来同全部便签窗口把关着的设置窗整个放掉（`releaseClosedSettingsWindow`，最小化的不放），再打开时重建、导航状态在 `settingsNavigation` 里，还停在原来那页 / 子页。修前修后（同一次跑里「关窗后」→「放掉窗口后」）：第一次 −9.8 / −38.7 / −34.8 / −35.3 / −7.8 / −32.9 / −33.2 MB（中位 −33），之后每次 −3 到 −8 MB。代价：再打开要重建（`NSWindow(contentViewController:)` 那一下把分栏视图、侧栏、整页排一遍），-O 测试宿主（带主线程检查器）约 0.5 s，留着时 1–3 ms——所以等闲下来再放，刚关又开的不用重建。②③ 不改：是系统框架和分配器自己的，App 这边没有接口；③ 那部分以后再分配时会接着用（第二次打开各页看两遍只涨 3–24 MB）。手测 `HANDTEST.md`「设置窗关掉后放掉」。
 - 等用户定（原「链接预览的头图」那条末尾）：头图分档（透镜只要 320 × 180 像素，按它解一张画过才约 0.5 MB，12 条都看过从约 70 MB 降到约 6 MB；代价是 ⌘Y 大卡要另解一张 1200 的，从透镜长出来的头几帧先糊后清）；把 12 条调小。
 - **泄漏体检（2026-12-09，用户「这么多功能千万别存在内存泄露」）**：① 正在跑 2 小时的 0.10.6 拍 memgraph：本 App 的对象一个没漏、没有成环没人引用的，系统容器漏了 62 KB；监听 / 定时器 / 通知的个数和开了 9 分钟的 Dev 版同一量级（静态通读 add / remove 两头也都配对，只有便签图片拖宽度丢了松手时按键监听会被覆盖，已修：`beginWidthDrag` 先 `cancelWidthDrag`）。② 新探针 `LeakProbeTests`（按需；`cycles()` 三块主面板照 App 的做法开关、每 10 轮数一遍本 App 的对象 + footprint 分类，`families()` 截图自检各族渲染一遍后数对象、跑 leaks，用法在文件头）：对象不随开关涨，**footprint 却每 10 轮 +26–30 MB、60 轮 +162 MB 不封顶**，全在 Malloc Small；开 MallocStackLogging 看是 `CGGlyphBuilderLockBitmaps` 的字形位图，调用栈是 SwiftUI 的插值渲染（`RBInterpolatedDisplayListContents`）——剪贴板底栏条数的 `.contentTransition(.numericText())`：每变一次逐帧重画带模糊的字，每帧的字形位图都是新的，进系统字形缓存不还（上面「字形缓存系统封顶」是独立小程序画普通字时的结论，这条路没封顶）。条数、启动器计算结果、长截图高度、设置里的字号百分比、翻译头部的语言名（`.interpolate`）都换成 `.opacity`，三块面板 20 轮 98.3 → 97.2 → 99.0 MB；刘海岛连出 40 条提示（符号动效）+1.9 MB，不改。规矩写进 mac-whisker §8。③ **识字模型在 macOS 27 上放不掉**（没改，待定）：进程内 Vision 识一次常驻 +42–50 MB，`VNSession.releaseCachedResources` 在 27 上一点不还（15.7 上还 56 MB）；认码 `DetectBarcodesRequest` +63 MB、放掉后剩 +18 MB。要还得把进程内识字也挪到子进程（常驻一会儿、闲了退出）。
 - 不做：字形缓存（系统封顶，公开接口清不了）；进程内 Metal（符号动效就会带起来，单把棋盘格 Canvas 换成形状实测省不到 1 MB）；主面板用完放掉（描边改完后三块加起来只再还约 10 MB，每次呼出却要重建）；设置窗的一次性开销（系统控件的堆）；缩略图上限不改（改成空闲时清）；识字全走子进程（现成的 `--ocr` 子进程每次 0.51–0.70 s，进程内热的是 0.22 s，每次都过 0.3 s、都会闪「识别中」）。
@@ -539,12 +539,12 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
 - 没验的：全部是屏外截图和单测，真机一次没看；录屏 / 录音的实录自检没跑。手测在 `HANDTEST.md`「视觉对齐手测」1–20。
 
 **便签（2026-10-12 立项，0.5.0）**
-- 背景：用户给了 github.com/aimen08/noty（屏幕边缘的便签，原生 macOS，Swift + SwiftUI + AppKit，MIT），要把完整功能迁进来，定了放进 Kitty 当第七族。源码读过（`2a1a81d`：38 个文件 12,523 行，测试 2,218；编辑器与图片 3,389、边缘那叠与浮动便签 2,384、数据 978、同步 907、设置与快捷键 1,212）。同类只看了通行做法：系统「便笺」（置顶、半透明、折叠、第一行当标题）、SideNotes（贴边，热边 / 快捷键 / 菜单栏唤出，隐藏 Markdown 标记，全屏里也能用）、Raycast Notes（浮动窗口、快捷键、Markdown、删掉的留 60 天）。拍板页 https://claude.ai/artifact/VHHy2dsV5L3KjyYunQTNg6 （25 项 A1–F2，另有逐项对照表），用户回「便签：全部按推荐。开始前先发布 0.4.0」。调研材料在 `macos/build/research/noty/`（不进仓库）：`report-editor.md`、`report-data-sync.md` 两份深读报告（带 文件:行号，接手先读）、`probe/edge-probe.swift` 测量小程序、`src/` Noty 源码（只读；**别跑它的脚本和测试**——它的测试会把真实的图片目录当孤儿清空）、拍板页的生成脚本。Noty 是 MIT：只借思路和数值自己重写，许可声明随包、关于页写一行出处（mac-whisker §11）。
+- 背景：用户给了 github.com/aimen08/noty（屏幕边缘的便签，原生 macOS，Swift + SwiftUI + AppKit，MIT），要把完整功能迁进来，定了放进 Lm 当第七族。源码读过（`2a1a81d`：38 个文件 12,523 行，测试 2,218；编辑器与图片 3,389、边缘那叠与浮动便签 2,384、数据 978、同步 907、设置与快捷键 1,212）。同类只看了通行做法：系统「便笺」（置顶、半透明、折叠、第一行当标题）、SideNotes（贴边，热边 / 快捷键 / 菜单栏唤出，隐藏 Markdown 标记，全屏里也能用）、Raycast Notes（浮动窗口、快捷键、Markdown、删掉的留 60 天）。拍板页 https://claude.ai/artifact/VHHy2dsV5L3KjyYunQTNg6 （25 项 A1–F2，另有逐项对照表），用户回「便签：全部按推荐。开始前先发布 0.4.0」。调研材料在 `macos/build/research/noty/`（不进仓库）：`report-editor.md`、`report-data-sync.md` 两份深读报告（带 文件:行号，接手先读）、`probe/edge-probe.swift` 测量小程序、`src/` Noty 源码（只读；**别跑它的脚本和测试**——它的测试会把真实的图片目录当孤儿清空）、拍板页的生成脚本。Noty 是 MIT：只借思路和数值自己重写，许可声明随包、关于页写一行出处（mac-whisker §11）。
 - 拍板（A 定位）：① 叫「便签」。② 管「留着看、接着改」的东西（待办、备忘、草稿）；和片段（反复粘贴的文字）、收藏（留下的剪贴板条目）、钉图（临时对照的图）各存各的、不合并，靠操作互转。③ 0.4.0 发布后开工，作为 0.5.0。
 - 拍板（B 边缘那叠）：① **有了第一条便签才出现**（第一次出现时刘海岛说一句在哪），设置里有总开关，**关掉不建窗口**，便签照样能用快捷键、启动器、全部便签窗口。② 默认右边、只在主显示器；左 / 右、全部 / 主屏 / 指定屏、按住 ⌥ 拖药丸换边换高度换屏都有；~~两块屏相接的那条边不放、自动换到外侧~~（2026-11-09 issue #11 用户改：选了哪边就放哪边，相接的边也放——外接屏当主屏、笔记本在左边时选「左边」那叠却在主屏右边，像设置没生效）。③ 默认不盖在全屏 App 上，设置里可开；快速记一条同别的面板，全屏里也能呼出。④ 扇出的标签 4 秒不碰收回；**打开的便签不按时间自己收**（Noty 是 1 分钟），点别处才收，固定后点别处也不收。⑤ 新增两个自建窗口的例外（边缘那叠、浮动便签），都不激活本 App；快速记一条用 `OverlayPanel`；全部便签是普通窗口、和设置窗同一套打开方式。⑥ 药丸算装饰（截图、录屏都不收），打开着的便签和浮动便签算内容（截图冻结帧里有、能悬停选中，录屏白名单里有，同钉图）；框选、长截图、选录屏区域时边缘不响应鼠标；进状态屏前先落盘、收起那叠。
 - 拍板（C 便签本身）：① 编辑器三步都做、分三批，每步做完都能用：纯文本 + 任务 → Markdown 边打边变样 → 行内图片（先不带裁切、宽度预设、工具条）；图片可以晚一个小版本。② 浮动便签一次一张（同 Noty），固定着的那张重启后回到原处；同时浮多张以后再说。③ 8 种纸色照搬、深色外观另调一套；默认系统字体、设置里可换；形状、阴影、动效按 Whisker 重画，另写 `mac-whisker/notes.md`；家族色黄。④ 文字方向菜单不做。
 - 拍板（D 数据）：① **单独的库和图片目录**，剪贴板的清理、保留天数、锁屏清空、「重新开始」都碰不到；便签库打不开时单独处理。② **正文不加密**（同剪贴板，靠系统的磁盘加密；Noty 的密钥是库旁边的文件，防不了能读到库的人，放钥匙串则换签名 / 换机 / 从备份恢复时一丢全丢）。③ 归档照搬；**删除进「最近删除」留 30 天**，刚删时刘海岛给「撤销」。④ 便签库每天备份（连图片，留 7 份）；便签文字并进导出文件和每日 JSON 备份当第七类；设置 › 便签另有「导出为 Markdown 文件夹」和「导入」（文件头带编号、颜色、日期，原样导回不重复）。⑤ **iCloud 同步这一版不做**，以后单独立项；模型先留好稳定编号、修订号、删除记录。
-- 拍板（E 打通）：① 三个动作进启动器；关键词 `note`：空着列最近的，带关键词搜标题和正文，↩ 打开，⌘↩ 把后面那段话存成新便签；不进默认搜索结果。**2026-10-17 用户去掉**（第 8 批不做）。② 开着便签时从剪贴板面板 / 启动器粘贴要落进便签；点 Kitty 自己的面板不算点别处；剪贴板 ⌘K 加「存成便签」——**粘贴落进便签 2026-10-17 做了（第 8 批 R12），剪贴板 ⌘K「存成便签」用户去掉**。③ 常驻缩略图的菜单加「存成便签」，跟图片那一批——**2026-10-17 用户去掉**。④ 焦点在便签里时划词翻译读便签自己的选区——**2026-10-17 做了（第 8 批 R13）**。⑤ 给别的工具调用的链接（URL scheme）不做。
+- 拍板（E 打通）：① 三个动作进启动器；关键词 `note`：空着列最近的，带关键词搜标题和正文，↩ 打开，⌘↩ 把后面那段话存成新便签；不进默认搜索结果。**2026-10-17 用户去掉**（第 8 批不做）。② 开着便签时从剪贴板面板 / 启动器粘贴要落进便签；点 Lm 自己的面板不算点别处；剪贴板 ⌘K 加「存成便签」——**粘贴落进便签 2026-10-17 做了（第 8 批 R12），剪贴板 ⌘K「存成便签」用户去掉**。③ 常驻缩略图的菜单加「存成便签」，跟图片那一批——**2026-10-17 用户去掉**。④ 焦点在便签里时划词翻译读便签自己的选区——**2026-10-17 做了（第 8 批 R13）**。⑤ 给别的工具调用的链接（URL scheme）不做。
 - 拍板（F 入口）：① 全局键只有「快速记一条」有默认键 ⌥N；「新建便签」「全部便签」不设默认键；归档并进全部便签窗口。② 设置加一页「便签」；快捷键页、速查表、菜单栏、启动器各加「便签」一节，三项同名同序；便签里的按键固定（⌘K 操作、⌘P 固定、⌘T 任务、⌘F 查找、⌘⌫ 删除、Esc / ⌘W 关），不做成可改。
 - 不做 / 以后再说：Sparkle、Homebrew、多语言不做（Intel 版 2026-11-16 起能编，见「Intel 编译」）；txt 导出、合成一个文档、Noty 的归档格式不做。以后再说：自定义纸色和「常用」颜色（2026-10-13 用户提了又说「暂时不做，后面再说」；当时的设想：`color` 整数里另编一段表示 sRGB 色值、由选的颜色推出纸 / 色条 / 墨、系统取色面板、最近选过的 8 个记成常用）、iCloud 同步、同时浮多张、图片裁切和宽度预设、表格 / 有序列表的样式（Noty 也没有）、分隔线、裸网址自动成链接、引用嵌套（代码块和 ⌘B / ⌘I 这类加标记的快捷键第 6 批定成不做，2026-10-15 手测反馈第 4 批做了）、斜杠菜单、自动补全成对的符号、代码的语法高亮、⌘K 当链接键（⌘K 是操作菜单；后四样是手测反馈第 4 批定成不做的）、翻译和识字结果「存成便签」、便签选中文字「存成片段」、「只待在一个桌面」、从 Noty 导入它的归档；把便签里的图片拖到别的 App 成文件、在便签里按住图片挪位置、点开看大图、动图播放（只显示第一帧）、图片说明文字（第 7 批定成不做，图片的工具条 / 裁切 / 宽度预设见上面「图片裁切和宽度预设」）；启动器 `note` 关键词、剪贴板 ⌘K「存成便签」、常驻缩略图「存成便签」（2026-10-17 用户在第 8 批去掉）、文字颜色的快捷键和 ⌘K 入口、任意颜色（取色板）、高亮底色、字号 / 字体、任务状态的快捷键 / 截止日期 / 按状态筛选和排序、导出成一个合起来的文档 / txt / PDF、导入时进子文件夹 / wiki 式 `![[图]]` / 联网下载图片、导出时自动打开访达（第 8 批）；标题 4–6 级的菜单项（能手打）、多选几条一起导出、拷贝为 Markdown、脚注、下划线、任务以外的勾选框（第 8 批之后的一轮）。
 - Noty 怎么做的、立项时的实测、做法（数据，第 1 批照它写的库、备份和导出格式）、分批和各批一行摘要（提交号、`HANDTEST.md`「便签手测」编号）已归档到 `docs/archive/PLAN-batches-2026-10.md`（§10「便签」）；各批的详细实现、量到的数和评审记录在 `docs/archive/PLAN-notes.md`。
@@ -576,7 +576,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
 | `Shell/Paster.swift` | 按物理键位发 V，Dvorak 这类布局下会变成别的键 |
 
 **便签的四个新功能（2026-10-22 开工，进 0.6.0）**
-- 来由：设置 › 关于「未来计划」里的四条新功能（iCloud 同步、自定义纸色、同时浮几张、图片裁切和宽度档位）。调研在主检出 `macos/build/research/notes-roadmap-2026-10-19/`（`icloud.md`、`three-features.md`、纸色推导的原型 `three-features-proto/`），拍板页 https://claude.ai/artifact/7GJvFLf6Q5UBxQaxJL45JM（19 项，生成脚本 `build-decisions.py`），交接 `HANDOFF-features.md`。用户 2026-10-22：**19 项全部按推荐，唯一的改动是 E1——直接进 0.6.0**（推荐写的是 0.7.0；0.6.0 还没发布，版本号不改）。在检出 `kitty-tools-macos-roadmap`（分支 `roadmap-wip`）里一批一个提交，评审过 rebase main、ff 并回 main。
+- 来由：设置 › 关于「未来计划」里的四条新功能（iCloud 同步、自定义纸色、同时浮几张、图片裁切和宽度档位）。调研在主检出 `macos/build/research/notes-roadmap-2026-10-19/`（`icloud.md`、`three-features.md`、纸色推导的原型 `three-features-proto/`），拍板页 https://claude.ai/artifact/7GJvFLf6Q5UBxQaxJL45JM（19 项，生成脚本 `build-decisions.py`），交接 `HANDOFF-features.md`。用户 2026-10-22：**19 项全部按推荐，唯一的改动是 E1——直接进 0.6.0**（推荐写的是 0.7.0；0.6.0 还没发布，版本号不改）。在检出 `lm-tools-macos-roadmap`（分支 `roadmap-wip`）里一批一个提交，评审过 rebase main、ff 并回 main。
 - 拍板（A 同步）：① **同步文件夹**，不走 CloudKit（团队没付费会员；CloudKit 要入会、换 Developer ID 签名、公证，所有用户要重给一遍授权）；数据准备（状态改动时间、同步账本、完整的电脑编号、永久删除的记录、三方合并的纯函数）两条路共用，以后入会只换执行层。② 默认关，设置 › 便签 加一节「同步」：选文件夹、看状态（上次同步、为什么没同步）、立即同步、关掉。③ 只有两边都改过才算冲突：后改的赢，输的那版另存进「最近删除」，刘海岛说一句；只有一边改过直接换、不留旧版。④ 一边删一边改：留后改的内容、照旧在「最近删除」里；永久删除也传（墓碑），对面那条要在「最近删除」里、之后没再改过才真删。⑤ 一轮要放进「最近删除」的超过 20 条或三成就停下来问；文件夹里放标记文件，读到才算「是那个文件夹、列表是真的」，列目录出错整轮放弃。
 - 拍板（B 自定义纸色）：① **分开存**：`color` 写「最接近的预设」，另记一个色值（库加一列、导出文件加一个可选字段），表结构版本和导出格式都不升——0.5.0 看到的是最接近的那种，改正文不碰新的那一列。② 挑的颜色就是浅色外观的纸，太深才提亮到刚好合格；色条、墨、深色那套按感知亮度（OKLCH）推，增强对比度那一档自动跟上。③ 颜色菜单末尾「其他颜色…」打开系统取色面板，边拖边变。④ 最近用过记 8 个（这台电脑的偏好，不跟导出走），颜色菜单里预设后面一节；⌘. 和新建便签的轮换只在 8 种预设里。
 - 拍板（C 同时浮几张）：① 最多 5 张，再浮一张时最久没碰的那张收回边缘（刘海岛说是哪张）。② 按菜单浮出来的和已经浮着的错开 24 点往右下，出了屏幕回到第一行再往下一行；拖出来的不动。③ Esc / ⌘W 只收当前那张，键盘还给原来的 App、不跳到另一张。④ 固定着的每一张重启后都回原处（都不当键盘焦点）；「全部收回」先不做。
@@ -611,7 +611,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
 
 需求、做法和验收标准在 `macos/build/research/launchpad/SPEC.md`（用户交给 agent 的规格；R1–R11 是验收标准）。这里只记仍有效的约束和已定的事。
 - **是什么**：复刻 macOS 15 的全屏图标网格（macOS 26 起系统那个换成了「应用程序」视图）。**只在 macOS 26 起出现**（2026-10-19 用户定）：15 上系统自带启动台，我们的整个藏起来（`Launchpad.isAvailable`，各入口怎么藏见 mac-launchpad §4）。**和现有的「启动器」（`Launcher/`，⌥Space 的搜索框）是两个东西**：名字、设置、快捷键都分开。家族色薄荷绿 `Style.Family.launchpad`。
-- **在哪**：`KittyTools/Launchpad/`（§4 文件表），设置页 `Settings/LaunchpadTab.swift`；规矩 `mac-launchpad` + `mac-whisker/launchpad.md`；手测 `HANDTEST.md`「启动台手测」。
+- **在哪**：`LmTools/Launchpad/`（§4 文件表），设置页 `Settings/LaunchpadTab.swift`；规矩 `mac-launchpad` + `mac-whisker/launchpad.md`；手测 `HANDTEST.md`「启动台手测」。
 - **窗口**：自建窗口的新例外 `LaunchpadPanel`（mac-overlay-panel §1）：盖满鼠标所在那块屏、`.statusBar`、`.nonactivatingPanel` + `canBecomeKey`、不激活本 App、每次打开新建、收起放掉。盖住整块屏（菜单栏和程序坞都在下面）——普通窗口做不到「盖住菜单栏又让程序坞露在上面」，这是唯一做不到和 macOS 15 一样的地方（SPEC §3.2）。
 - **布局**：一份 JSON 存 `Prefs.launchpadLayout`（注册空串默认值，SettingsArchive 的「设置」一类跟着导出 / 导入和每日备份走；不另开库）。App 按 bundle id 认（没有的按解开链接后的路径）。第一次打开、还没存过布局时：有系统旧启动台库就自动导入（SPEC §5.4），读不到用默认排法（系统 App 在前、`Utilities` 进「其他」文件夹、其余按显示名）。
 - **入口**：菜单栏一项、现有启动器里一条「启动台」、全局快捷键（默认不设）、触控板捏合（第 3 批，主入口）、触发角（第 3 批，默认关）。总开关 `Prefs.launchpadEnabled`（2026-10-21 并进功能开关 `Feature.launchpad`，见下面「功能开关」）。截图 / 录屏 / 状态屏 / 正在录快捷键时不响应；打开别的功能先收起。
@@ -639,7 +639,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
 ### 功能开关（2026-10-21 立项，0.6.0）
 
 - 用户 2026-10-21：「不用的功能模块可以有一个关闭的按钮，或者就不加载这个模块」。方案 `build/research/features-2026-10-21/SPEC.md`（D1–D8 都按推荐；
-  原想交用户的 agent 做，2026-10-22 用户改成主会话直接做，在单独的检出 `kitty-tools-macos-features`、分支 `features-wip`）。
+  原想交用户的 agent 做，2026-10-22 用户改成主会话直接做，在单独的检出 `lm-tools-macos-features`、分支 `features-wip`）。
 - 对标、实现（`Shell/Feature.swift` 和各处怎么接）、评审后一轮、验证已归档到 `docs/archive/PLAN-batches-2026-10.md`（§10「功能开关」）；规矩在 mac-native §1「功能开关」，手测 `HANDTEST.md`「功能开关手测」1–14。
 - 原理：代码不拆插件（`Bundle.unload` 要保证没人引用、`dlclose` 不卸含 Objective-C 类的库）；没执行过的代码页本来不进常驻内存，
   省的是运行时的东西——全局快捷键（交还系统）、剪贴板 0.3 s 轮询和复制图片后的识字、启动器 / 启动台启动时扫目录、启动台常驻图标（约 15 MB）、
@@ -654,8 +654,8 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
 
 - 用户 2026-10-22：要 wins.cool（付费闭源）里的 Dock Preview——鼠标停在程序坞的 App 图标上，弹出它所有窗口的缩略图。
   调研和拍板页在 `build/research/dock-preview-2026-10-22/`（`decisions.html`，17 项**全部按推荐**；探针源码在 `probe/`）。
-  集成进 Kitty 当第九族、不新开项目（授权、浮层、截窗口、设置、更新都现成）；进 0.7.0（0.6.0 照原计划先发）；主会话在单独的检出
-  `kitty-tools-macos-dock`（分支 `dock-wip`）分批做。
+  集成进 Lm 当第九族、不新开项目（授权、浮层、截窗口、设置、更新都现成）；进 0.7.0（0.6.0 照原计划先发）；主会话在单独的检出
+  `lm-tools-macos-dock`（分支 `dock-wip`）分批做。
 - 对标：DockDoor（6.4k 星，GPL-3.0，最像）、AltTab（16.4k 星，⌥Tab 切换器，列窗口 / 切窗口的做法）、DockPeek（只用公开接口）；
   **都是 GPL 系，只借做法、不拷代码**。
 - **私有接口**（用户 2026-10-22 拍板 A1「四个都用」，同日又同意加查桌面的那个；全在 `DockPreview/WindowServer.swift`，跑起来时
@@ -681,7 +681,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
   算）。用户又报「没获得焦点时要点两下」（Chrome 最小化后还占着前台，露在最上面的 Claude 第一下只切过去），拍板「第一下就收」：
   窗口露在最上面、没被别的 App 的窗口挡住也算在前面，等程序坞切过去再收；被挡住时第一下照系统先切过来。同时用户要「也做」：最小化
   收完、这个 App 不剩窗口时把前台交给屏上最上面那扇别的窗口（同 Windows 最小化后焦点落到下一扇），菜单栏和键盘跟着走。用户随后报「收起后双击只回来一扇」：双击的第二下把第一下还没动手的还原取消了，改成第二下接着第一下做（还原 → 还原
-  全部，收起 → 收剩下的，第一下已经收完、程序坞又放回来的再收一次）。全局鼠标监听只听不吞，松开后 0.15 秒再动手；别的双击、按住、拖开、全屏、Kitty 自己照系统原样，访达只在隐藏时不收。
+  全部，收起 → 收剩下的，第一下已经收完、程序坞又放回来的再收一次）。全局鼠标监听只听不吞，松开后 0.15 秒再动手；别的双击、按住、拖开、全屏、Lm 自己照系统原样，访达只在隐藏时不收。
   规矩在 mac-dock-preview §5¾，手测 HANDTEST「点图标收起前台 App」。
 
 - 2026-12-09 停在程序坞右边**最小化的窗口那一格**上也弹（用户测 issue #75 时发现不弹、问是不是系统限制；拍板「只弹那一扇」，
@@ -739,7 +739,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
   新装默认关）+ 没有刘海屏时活动进菜单栏（H1：录屏的停止项改成通用的「活动」那一项）+ 两指下滑打开（G1）+
   「点刘海叫出那一张」开关（G2，代替 PR #17 没收的岛总开关）。第 1.5 批：macOS 27.3 起接系统的实时活动（H3，等正式版和
   Xcode 27.3）。第 2 期正在播放（E1：带一个 com.apple. 前缀的 helper，Music / Spotify 退回 AppleScript；E2 第一版只有封面、
-  进度和控制）。第 3 期音量亮度（F1，先探针）。不做：锁屏小组件、系统读数（归 Kitty Clear）、剪贴板上岛、摄像头 / 麦克风
+  进度和控制）。第 3 期音量亮度（F1，先探针）。不做：锁屏小组件、系统读数（归 Lm Clear）、剪贴板上岛、摄像头 / 麦克风
   在用、视差和空闲动画、终端 / AI 助手 / 大模型用量；以后再说：日历、文件暂存架、歌词频谱。新东西（系统提示、正在播放、
   音量亮度）做成内置插件（插件页 2026-11-12 也是「全部按推荐」，还没开工）。
 - 已做：H2 给系统灵动岛让位（632e5c4e，已进 macos）。在分支 `island-atoll-wip` 上：PR #17 重新合进来（27e12b25 + 7806b585）；
@@ -759,11 +759,11 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
     0 条；空闲 0 CPU、服务约 4 MB；不公证的包「仍要打开」后服务不另外弹框；perl 那条路也通但不用。
   - **归属（用户 2026-11-13 拍板）**：放在刘海岛插件里，设置 › 刘海岛 单独一组「正在播放」，开关默认关（`Prefs.islandNowPlaying`），
     不做单独插件；刘海岛卡片的说明加半句、「要什么授权」写明读不到 Music / Spotify 时要「自动化」（第 2-2 批）。
-  - 第 2-1 批：XPC 服务 target（`KittyToolsNowPlaying/`：合并 100 ms 再读、和上一次不一样才推、替 App 发命令；**注册通知要传别的
+  - 第 2-1 批：XPC 服务 target（`LmToolsNowPlaying/`：合并 100 ms 再读、和上一次不一样才推、替 App 发命令；**注册通知要传别的
     队列**，主线程上传 `.main` 会死锁）、App 这边 `Shell/NowPlaying.swift`（连服务、快照变成岛上的活动 `.media`：类别最低、在播时上
     耳朵、从在播变成暂停后耳朵上再留 30 秒、那一张里一直列着，不进菜单栏那一项）、`build-dmg.sh` 自检、mac-native §2 §3 §6；
     单测 `NowPlayingTests`（约定逐字一样、进度外推、上不上耳朵、收拾快照、先后）+ 按需的实机自检 `liveRoundTrip()`
-    （`TEST_RUNNER_KITTY_LIVE_NOW_PLAYING=1`：测试宿主用 `MPNowPlayingInfoCenter` 不出声地挂成正在播放，经真的服务读回来、
+    （`TEST_RUNNER_LM_LIVE_NOW_PLAYING=1`：测试宿主用 `MPNowPlayingInfoCenter` 不出声地挂成正在播放，经真的服务读回来、
     发「切换」收得到）。
   - 第 2-2 批：`Shell/IslandMedia.swift`——耳朵上的封面（没有封面放 App 图标）+ 跳动条（`CABasicAnimation`，本进程不逐帧算；
     只在在播且速率 > 0 时动，减弱动态效果时停在在播的静止样子）、点耳朵的播放卡片（封面点了切到那个 App：走
@@ -800,7 +800,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
   「我之前就用过 Alcove，特别喜欢它的交互和功能」。拍板页 https://claude.ai/artifact/NmcJTRhvVMgPLnscJgZQCE（源文件
   `macos/build/research/island-polish-2026-11-13/decisions.html`，16 项 A–E，分 5 批；**还没回复**）。不要授权、不碰红线的
   （第 1–3 批）不等回复直接做，页上改了哪项撤哪项；日历（D3，新授权）和音量亮度提示（D2：事件拦截的第二个使用者 + 私有
-  亮度接口，先探针、要用户在场）等点头。依据：10 月的 Alcove 全貌（`kitty-tools-macos` 检出的
+  亮度接口，先探针、要用户在场）等点头。依据：10 月的 Alcove 全貌（`lm-tools-macos` 检出的
   `macos/build/research/notch-alcove-product.md`：功能表、交互模型、手势、官网演示的弹簧）+ 这次补查的各家做法和坑
   （随机 / 循环状态不同步是通病；收藏各家都走 AppleScript，所以推荐以后；按 App 调音量、真波形要系统音频录制授权；
   macOS 26 起冻住系统提示进程的老办法不管用）。分支 `claude/island-polish-31f708`，不 push、不并。
@@ -888,7 +888,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
       `IslandLevelRow`（符号 · 细条 · 百分比，原地换数，1.2 秒收回，不播报、不进最近的提示；第 6 批起刘海屏上改成挂在刘海两边）。归刘海岛插件，设置 › 刘海岛
       「音量和亮度」，`Prefs.islandKeyLevels` 没存过 = 关、不注册默认值（不导出、不同步）；要「辅助功能」授权（只查不弹，回到前台重查）。
     - 单测 `MediaKeysTests`（解按键、走一格、哪些时候接、岛上那一行）+ 按需的实机自检 `liveSwallowsVolumeKey()`
-      （`TEST_RUNNER_KITTY_LIVE_MEDIA_KEYS=1`：发**合成**的音量键，被吞掉、只走我们自己的一格、岛上有那一行，音量测完恢复；
+      （`TEST_RUNNER_LM_LIVE_MEDIA_KEYS=1`：发**合成**的音量键，被吞掉、只走我们自己的一格、岛上有那一行，音量测完恢复；
       **只发会被吞掉的键**——发过一个带 ⌥ 的，系统真的打开了系统设置）；截图自检 island-level-*、settings-island*；
       HANDTEST「刘海岛完善第 5 批」1–14。没做：调音量的提示音、到头再按的回弹、耳机柄 / 系统设置里调音量时也显示、
       外接显示器的亮度、键盘背光。
@@ -954,7 +954,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
     - **换歌的一瞥**照实录改：耳朵上的封面和波形不动，下面只垂一行居中的「♪ 歌名 · 艺人」（`IslandView.glanceRow`，
       `Island.isGlance`；形体和耳朵一样宽）。原来整条换成带缩略图的一行，耳朵跟着没了，封面还被画成 26 × 18 的长方形。
     - 暂停时耳朵上的封面暗一半（Alcove 同）。
-    - **正在播放服务断开后自己退出**（`KittyToolsNowPlaying/main.swift` 的 `detach` 里 `exit(0)`）：录 Alcove 时看到正式版里
+    - **正在播放服务断开后自己退出**（`LmToolsNowPlaying/main.swift` 的 `detach` 里 `exit(0)`）：录 Alcove 时看到正式版里
       刘海岛插件关着、服务却还挂着（launchd 不收，0% CPU、15 MB、挂了近 4 小时）。
     - **收起时闪出一条普通样式的行**（用户报：「音乐回收后会出现短暂的别的东西，应该是主题色」；上午的包和新包都有）。
       探针（不进仓库，`macos/build/research/island-polish-2026-11-13/collapse/`：测试宿主里真的岛挂一个蓝色封面的假播放器，
@@ -992,7 +992,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
       收起、设置变了时调）在展开成大面时照形体的目标位置出一圈（半径 12、晕开 36），别的时候收掉；蒙版按目标大小画
       一次、不逐帧跟弹簧——形体长到位（0.18 s）之后才出，形体一收就先收。只盖形体外面那一圈，藏着时不占窗口服务器。
       设置 › 刘海岛「展开时模糊四周」，`Prefs.islandBlur` 默认开；系统「降低透明度」时不出。规矩登记在 mac-native §3。
-    - 屏上验证：条纹背景上重录展开 / 收起（collapse 探针加 `KITTY_COLLAPSE_STRIPES`），展开途中没有悬空的模糊、落定后一圈
+    - 屏上验证：条纹背景上重录展开 / 收起（collapse 探针加 `LM_COLLAPSE_STRIPES`），展开途中没有悬空的模糊、落定后一圈
       渐变、收起时先消失；强调色像素仍是 0 帧。**没量**：窗口服务器那边的开销（按原分辨率取背景；展开时背后放视频
       要是掉帧就把 scale 降到 0.5）。
     - 评审后修的：收起后那层毛玻璃其实没藏（排着出的、收尾的原来合用一个任务，连着两次 hide 第二次把收尾的取消了——
@@ -1036,7 +1036,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
       线性的，1 个单位约 10 px）；有模糊时阴影不再关掉，换成 black 0.6 / 半径 32 / 下移 2（`islandShadow(soft:)`）；
       窗口加大（宽 520 → 600、底下留 40 → 72，没有刘海的屏 34 → 80）：晕开 68 之后原来的窗口会在边上把那一圈切出
       一道口子。
-    - 屏上验证（collapse 探针加 `KITTY_COLLAPSE_CALIB`：一条色带 + 半边字的校准页，真的岛）：色带的边被糊开
+    - 屏上验证（collapse 探针加 `LM_COLLAPSE_CALIB`：一条色带 + 半边字的校准页，真的岛）：色带的边被糊开
       2 pt 处 11.5 px、12 pt 11.1、22 pt 10.3、32 pt 9.2、42 pt 7.2、52 pt 5.4、62 pt 4.5、72 pt 0.8（没糊）；压暗
       12 pt −13%、22 pt −9%、32 pt −6%、42 pt −3%。暗背景上的压暗在不经视频压缩的截图里是一级一级平滑下来的
       （HEVC 录像里看着有一圈圈带绿的色阶，是压缩出来的——**看暗背景上的渐变别用录像**）。
@@ -1056,7 +1056,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
     - 两个坑（屏上录到的）：`.animation(curve) { $0.modifier(EdgeRide(…)) }` 这种写法环境里的数传不下去，要用
       `.modifier(…).animation(curve, value:)`；过渡里带缩放（朝整条的中心缩）会让东西看着像在跟边走——**查位置
       先把缩放关掉**。
-    - 屏上验证（collapse 探针 `KITTY_COLLAPSE_LEVEL`）：耳朵 → 音量、音量 → 亮度、收回耳朵三段，逐帧看图标离边的
+    - 屏上验证（collapse 探针 `LM_COLLAPSE_LEVEL`）：耳朵 → 音量、音量 → 亮度、收回耳朵三段，逐帧看图标离边的
       距离：往外长 30 → 22 → 18 → 16 pt（Alcove 26 → 21 → 17 → 14），缩回时一直约 15 pt，没有一帧被边切到。
     - 评审后改的：`EdgeRide` 标 nonisolated（动画的中间值不保证在主线程上设）；减弱动态效果时不挂那条动画；
       来了别的提示时不留刚收起的那个。**没覆盖的**：音量提示出着时被别的提示 / 卡片 / 那一张顶掉，照旧原位退
@@ -1066,17 +1066,17 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
   - 第 15 批 音量 / 亮度提示的尺寸、停留、收回（2026-11-14，用户装上第 14 批后：「两边展开的动画还是不对，你演示的
     时候是对的，装上就不对」）。
     - 先查装上的：是新包、进程是新起的；发合成的音量 / 亮度键把**装着的正式版**录下来（AlcoveRecordTests 加
-      `KITTY_ALCOVE_KEYS`：键会被装着的 App 吞掉、各走一格，随后各发一下 − 恢复）——第 14 批的「贴着边走」在真机上是
+      `LM_ALCOVE_KEYS`：键会被装着的 App 吞掉、各走一格，随后各发一下 − 恢复）——第 14 批的「贴着边走」在真机上是
       生效的。差别不在那儿：我手里 Alcove 的录像全程放着歌、**指针停在岛上**（它鼓起着），没有「空刘海、指针不在上面」
       这种最常见的情况。
-    - 用户同意后我退出 Kitty Tools、打开 Alcove，同样发合成键录了一遍（`alcove/take2-bare`），录完切回。它的提示：
+    - 用户同意后我退出 Lm Tools、打开 Alcove，同样发合成键录了一遍（`alcove/take2-bare`），录完切回。它的提示：
       **394 × 37.5（和刘海一样高，只往两边长）**，我们 429 × 42.5 还从收着的样子（比刘海矮 6）一路长下来；它最后一下
       按键后约 2.5 秒才收，我们 1.6 秒；收回 0.09 s 走一半、0.27 s 走九成、高度不变，我们更快、还边缩边变矮；换种类
       时捏到 220（我们 232）。
     - 改：`levelWing` 108 → 90、`levelDrop` 5 → 0，图标 / 细条离边 14 / 16 → 11 / 12；`levelDwell` 1.2 → 2.2 s；
       `Island.seated`（形体坐在刘海里：收着那么窄、刘海那么高）——空刘海上出提示前不带动画换成它，收回时当场
       （不等那两帧）缩到它为止（0.42 s smooth），缩完再不带动画换回收着的样子；捏回刘海每侧只多 4。
-    - 屏上复录（collapse 探针 `KITTY_COLLAPSE_BARE` / `_LEVEL`）：394.5 × 37.5，高度全程不变；空刘海长开九成
+    - 屏上复录（collapse 探针 `LM_COLLAPSE_BARE` / `_LEVEL`）：394.5 × 37.5，高度全程不变；空刘海长开九成
       0.24 s（Alcove 0.24）、收回九成 0.26 s（0.27）；按键到开始收 2.5 s（2.46）；放着歌时捏到 224。
     - 评审后改的：鼓起着 / 上一条正在缩回时按键不「坐下」（不然形体一帧切进刘海再长出来）；收回空刘海时当场标
       「正在缩回」（指针碰到刘海不鼓起）；岛上换成别的东西时清掉 seated。全量 2252 过。
@@ -1118,7 +1118,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
       百分比。
     - **耳机那一条的样子没有 Alcove 的参照**（它的官网图没加载出来；要参照得在 Alcove 开着时真连
       一次耳机录下来）。
-    - 屏上演示（collapse 探针 `KITTY_COLLAPSE_DEVICE`，假数据）；单测 `HeadphonesTests`；截图
+    - 屏上演示（collapse 探针 `LM_COLLAPSE_DEVICE`，假数据）；单测 `HeadphonesTests`；截图
       `island-level-device*`；HANDTEST「刘海岛完善第 17 批」。
     - **专注模式提示还没做**：两轮探针（点名听分布式通知 / Darwin 通知 + 系统日志流）都没等到用户开关专注模式，要用户
       在场再跑一次（`…/focus/listen2.swift`）；「全部通知都听」这条路不通（一条都收不到）。锁屏上显示：不做。
@@ -1168,7 +1168,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
 - **重做（2026-12-09）**：用户报「不对劲、动画不丝滑、图片上去的状态不对、夹子好假」。量出来交接那一刻卡片横跳约 9 点、一下歪 9°，
   挂上去摆幅不到 1°（verlet 质点绳子绷得太紧）；每帧 0.5 ms 不是主因。拍板页 https://claude.ai/artifact/3XbxGtxoRiK412iwTMkm5U
   **全部按推荐**（本地 `build/research/clothesline-redo-2026-12-09/`，在主检出）：删质点绳子、卡片自己摆、弹道交接、新夹子、悬停交互、
-  D4 的固定 / 拖进文件夹取下 / 空格 ⌫ ⌘Z。四批在 `claude/clothesline-redo`（工作树 `kitty-tools-macos-clothesline`）：第 1 批动作
+  D4 的固定 / 拖进文件夹取下 / 空格 ⌫ ⌘Z。四批在 `claude/clothesline-redo`（工作树 `lm-tools-macos-clothesline`）：第 1 批动作
   b489ebd7、第 2 批弹簧夹与悬停 c5d7a93b、第 3 批固定与三个键 5c6a4d5a、第 4 批屏上实录与收尾。没并、没 push、真机没测，
   手测 `HANDTEST.md`「晾衣绳重做」1–24。之后照这一版给 Windows 的晾衣绳另出方案。
   - 下一版更新日志（ui，截图）：晾衣绳的动作重做了：截图沿弧线飞上去、落到哪儿就挂在哪儿，绳子被砸得一沉、卡片晃几下就停；绳子从菜单栏后面掉下来，取下一张时别的沿着绳子滑过去补位。 /
@@ -1267,11 +1267,11 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
   D1 自己画一套、一份 SVG 源脚本生成两边（不引入图标库）；D2 只换色块里的功能图标，通用操作照旧用各自系统的；D3 实心 + 镂空；
   D4 mac 进 0.7.0，Windows 在 0.1.0 发布后换（PLAN-v10 §6）；D5 Windows 长截图的预览面板（PLAN-v9 S11）提前做——
   其实 10-29 已经在 windows-next 上做完了（6026ed60，连同 S12 长图标注）；用户 10-30 定 Windows 不分 0.2.0，windows-next 并进 windows、随 windows-v0.1.0 发布，分支已删。
-- 做法：源 `icons/feature/kitty.*.svg`（26 个），`icons/build-icons.swift` 把填充、线条、虚线都描成面并合成一条路径（CGPath 的并集），
+- 做法：源 `icons/feature/lm.*.svg`（26 个），`icons/build-icons.swift` 把填充、线条、虚线都描成面并合成一条路径（CGPath 的并集），
   出 mac 的自定义符号模板（Template v.3.0，只放 Regular-M，24 格 × 5 = 120 宽，格子中心对着大写高的中线）和 Windows 的
-  `FeatureIcons.cs`（24 格坐标的 XAML 路径数据）。App 里 `HotKeyAction.symbol`、`SettingsPage.symbol` 改成 `kitty.*`，
+  `FeatureIcons.cs`（24 格坐标的 XAML 路径数据）。App 里 `HotKeyAction.symbol`、`SettingsPage.symbol` 改成 `lm.*`，
   符号名照旧一路是字符串，`Shell/SymbolImage.swift` 一个入口按前缀取。`SymbolImageTests` 守着源文件 / 资源目录 / 代码三边对得上。
-- **坑**：设置侧栏的 `List` 里按名字取的资源符号（`Image("kitty.…")`）什么都不画（macOS 27 屏外实测，同一个 List 里系统符号和
+- **坑**：设置侧栏的 `List` 里按名字取的资源符号（`Image("lm.…")`）什么都不画（macOS 27 屏外实测，同一个 List 里系统符号和
   `Image(nsImage:)` 都正常），所以 `KindTile` 画自画符号走配好字号的 NSImage（`SymbolImage.sized`）。
 - 手测 `HANDTEST.md`「功能图标手测」。
 
@@ -1283,7 +1283,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
   空闲算休息过、严格模式）、LookAway（录屏 / 开会时暂停、离开重置）；对标只写在这里和注释里。
 - 定位（A1–A6）：**新开一族「提醒」，第十个功能开关（默认开）**，状态屏不动——状态屏的根是拦键鼠，全屏提醒要能点按钮；
   全屏借状态屏的画面，强制休息用「进入状态屏」。家族色是自定义的琥珀（系统色用完了、红是危险色）。只做 mac，在检出
-  `kitty-tools-macos-reminder`（分支 `reminder-wip`，从 macos `c4c0b7d4`）分三批做，评审后并回 macos。
+  `lm-tools-macos-reminder`（分支 `reminder-wip`，从 macos `c4c0b7d4`）分三批做，评审后并回 macos。
 - 时间（B1–B5）：一次 / 每周（每天、工作日 = 周一到周五不认调休、自己勾）/ 每月（没有这天在最后一天）/ 间隔（勾的日子、时段里每隔
   N 分钟）；按当地钟表时间；间隔碰上锁屏、醒来、5 分钟没碰键鼠算休息过、回来重新数；晚 5 分钟以内照常响，更晚的合成一条「错过了
   N 个提醒」，间隔类不补；几条同时到点合成一条。改了每周 / 每月的时间从改的那一刻重新算（`ReminderState.Mark` 连着记规则）。
@@ -1294,7 +1294,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
   菜单栏子菜单和主界面一格；一次性的点了「知道了」就删。列表存偏好 JSON（`Prefs.reminders`，不注册默认值），跟「设置」一类
   导出导入、按 id 合并；这台电脑的状态 `Prefs.remindersState` 不导出；同步一条一条合。
 - **第 1 批（能响起来，2026-11-04）**：模型和收拾、时间计算和单测（`ReminderTests`）、执行层、刘海岛 `pin`、设置 › 提醒、功能开关、
-  导出导入。所有方式先按轻提醒出、只放提示音（ponytail，第 2 批换）；侧栏图标先用系统的 `alarm.fill`（第 3 批画 `kitty.reminders`）；
+  导出导入。所有方式先按轻提醒出、只放提示音（ponytail，第 2 批换）；侧栏图标先用系统的 `alarm.fill`（第 3 批画 `lm.reminders`）；
   列表暂不进同步（`SettingsSync.localKeys`，第 3 批）。截图自检 `SnapshotProbeTests/reminders()`，图以 `reminders-` 开头。
 - **第 2 批（各种方式，2026-11-04）**：全屏 `Reminders/ReminderScreen.swift`（借状态屏的透出底色、字号、表情和 HUD 底板；
   面板是新的 `ReminderScreenPanel`——状态屏的面板吞掉所有点击，这里按钮要能点，所以是第九个 NSPanel 子类例外；底板上的
@@ -1307,7 +1307,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
   「建一条」、再是已有的，↩ 打开 / 暂停、⌘↩ 到设置里编辑；单输关键词出补全提示）；全局动作「新建提醒」（`HotKeyAction.reminderNew`，
   加在枚举末尾、不设默认键：打开启动器填好「提醒 」，启动器关着时打开 设置 › 提醒——拍板 D5 原是「不出现」，退一步更有用）；
   菜单栏「提醒」子菜单（下一个、几分钟后提醒我、暂停全部 / 恢复 `ReminderState.pausedUntil`、管理）；主界面和速查表各一处；
-  同步 `Reminders/ReminderSync.swift`（`SyncRecords.Kind.reminders`，照状态屏的状态一条一条合）；自画图标 `kitty.reminders`
+  同步 `Reminders/ReminderSync.swift`（`SyncRecords.Kind.reminders`，照状态屏的状态一条一条合）；自画图标 `lm.reminders`
   （27 个了；Windows 那份 `FeatureIcons.cs` 要在 windows 分支上重新生成）；界面规范 `mac-whisker/reminders.md`。
   手测 `HANDTEST.md`「提醒手测」。
 - **2026-11-05 修**：用户报「没开任何提醒，刘海却提示新提醒」——是「+」›「新提醒」点开看了一眼就退回的那条：一点就存进去、开着、
@@ -1323,7 +1323,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
     （原来 12 pt 粗体，录屏计时一起改）；设了图标的提醒左耳画它的静止画面（`Activity.emoji`，画法同设置里的图标、深色表情垫浅底）；离响超过 1 小时照旧不挂；耳朵上不写标题。
     截图自检 `island-wings-reminder-*`。
   - **专注模式**（第 2 批，B1–B8）：系统的专注模式滤镜（`Reminders/ReminderFocus.swift`，AppIntents `SetFocusFilterIntent`，不要授权）：
-    用户在 系统设置 › 专注模式 › 某个模式 › 专注模式滤镜 里加 Kitty Tools 的「提醒」，选「只在刘海上挂图标」（推荐配置）/「先不提醒，
+    用户在 系统设置 › 专注模式 › 某个模式 › 专注模式滤镜 里加 Lm Tools 的「提醒」，选「只在刘海上挂图标」（推荐配置）/「先不提醒，
     结束后再响」/「照常提醒」。**模式关掉时系统再调一次 `perform()`、参数是声明的默认值**（WWDC22「Meet Focus filters」），所以默认值是
     照常。开着时到点的（没开「专注模式时也照常提醒」`Reminder.duringFocus` 的）先压着（`ReminderCenter.heldFired / heldMissed`、
     `ReminderCheck.heldBack`）：不弹、不响、不升方式、不催；挂图标时耳朵上一个活动（`Kind.heldReminder`：左耳闹钟、右耳几条，强调色），
@@ -1431,7 +1431,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
   右边「开 / 关」（关掉时都是暗白）；每侧照名字量多宽（`Level.wing`，最窄同音量提示 90、最宽 160 截尾；形体和跟边走的 `EdgeRide` 都按它算）。
   起来时读到的「现在」不提示；锁着屏时切换的不补。没刘海的屏上是一行胶囊。VoiceOver 念「专注模式「…」已打开」。
 - **提醒（B2）**：设置 › 提醒「专注模式开着时，到点的提醒」（`Prefs.remindersDuringFocus`，默认只在刘海上挂图标，跟着设置导出、同步）对任何专注模式都算；
-  滤镜的默认值改成「跟着 Kitty 的设置」（`ReminderFocusStyle.follow`，= 这个模式没另选，关掉时系统送来的也是它），另选了的以滤镜为准
+  滤镜的默认值改成「跟着 Lm 的设置」（`ReminderFocusStyle.follow`，= 这个模式没另选，关掉时系统送来的也是它），另选了的以滤镜为准
   （`ReminderFocus.effective`，单测锁住）。单条的「专注模式时也照常提醒」照旧最优先。
 - **2026-11-18 装上测试包后用户：「刘海上出来了，但是会消失，alcove 好像是一直展示的」**：加「开着时一直挂在刘海上」（默认开）——开着专注模式时
   一个活动（`Activity.Kind.focus`，最不要紧，放歌、倒数、录制时让给它们；没刘海的屏上不进菜单栏那一项，系统自己有专注模式的图标）：左耳模式的
@@ -1474,7 +1474,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
   收着时形体藏在真刘海后面、看不见。
 - **2026-11-18 用户在场跑了探针**（`build/research/focus-2026-11-17/probe/`；装着的还是旧的 0.10.0，没看到刘海提示，后来装了测试包、看到了）：
   - 勿扰开关四次，log stream 都在 4–15 ms 内收到；老的分布式广播 `_NSDoNotDisturbEnabledNotification` 一条都没有。专注模式滤镜在系统设置里**出现了**
-    （Kitty Tools「Due reminders」三个选项，预选「Only show an icon on the Notch」）——那时装的是旧包，没有「跟着 Kitty 的设置」那一项。
+    （Lm Tools「Due reminders」三个选项，预选「Only show an icon on the Notch」）——那时装的是旧包，没有「跟着 Lm 的设置」那一项。
   - 正在播放（npdump，签成 com.apple. 才读得到）：「音乐」31 个字段、32 个命令；Chrome 视频 14 个字段、5 个命令。**倍速**：音乐的 #19 关着、Chrome
     没有，**不做**；**音质标签、Explicit**：字段里没有，**不做**；**拷贝链接**：音乐只给商店编号，链接要带账号的地区（cn 能开、us / jp 404），读不到地区；
     浏览器 / Spotify 要新的自动化授权、还得按标题猜是哪个标签，**不做**；**收藏**：音乐的「Like」命令关着，但它的 AppleScript 有 track 的 `favorited`，做。
@@ -1486,7 +1486,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
   `NowPlayingFallback.musicFavorited` / `toggleMusicFavorite`，AppleScript `favorited of current track`，读之前看 `canAutomate` 不弹框，点了才可能弹授权）。
   游戏时藏起没单独做（游戏多半全屏）。
 - **issue #79（2026-12-09）「刘海一直显示专注模式开着，其实已经关了」**（报告人：手机睡眠专注早上自动结束、Mac 也同步关了，刘海上还挂着；
-  退出 Kitty 消失、重开又出来；用户自己也碰到过多次）。本机系统日志找到的根因：① 系统只给 donotdisturbd 的日志留 2 天
+  退出 Lm 消失、重开又出来；用户自己也碰到过多次）。本机系统日志找到的根因：① 系统只给 donotdisturbd 的日志留 2 天
   （`/System/Library/Preferences/Logging/Subsystems/com.apple.donotdisturb.plist` 的 `TTL Default = 2`，`log show` 的 TTL 列也是 2），
   再早的是东一段西一段删的——本机 12-01 22:00 定时勿扰的「开」还在、第二天 08:20 的「关」已经没了；原来起来时往回查 7 天拿最后一条，
   会拿到一条早就结束了的「开」。② 往回查在机器忙时超过 60 秒（本机 2026-12-09 11:26 启动时实测超时，记「focus: log show failed」），
@@ -1537,7 +1537,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
   按成熟产品来，不要乱实现」。调研后推翻 2026-10-28 模块化总路线 A 组（藏页面、加 / 移除功能、删数据、启动器里发现）：PowerToys
   0.99（2026-04）新装默认关 7 个小众工具、侧栏分组、老用户设置不动；Raycast 设置里分组、每条命令一个开关、关掉的不进搜索；
   Alfred 剪贴板历史默认关；系统设置侧栏分组留空不写组名。拍板页 https://claude.ai/artifact/YCCBUZtyF9Uc4KsWmc6B21（M1–M9），
-  用户「全部按推荐」。在检出 `kitty-tools-macos-modules`（分支 `modules-wip`，从 macos `83f2dda5`）分两批做。
+  用户「全部按推荐」。在检出 `lm-tools-macos-modules`（分支 `modules-wip`，从 macos `83f2dda5`）分两批做。
 - 第 1 批（M1–M5）：**页面不藏**——关着的功能那一页照样在侧栏，色块变淡、行尾「已关闭」，点进去第一行就是开关（M1）；侧栏分六组、
   组之间留空不写组名（M2，`SettingsPage.groups`）：通用 ｜ 剪贴板、启动器、翻译 ｜ 截图、录制 ｜ 便签、提醒、状态屏 ｜ 启动台、
   程序坞预览 ｜ 快捷键、关于；**顺序全 App 一套**（M3）：侧栏、通用页「功能」、菜单栏、主界面、启动器内置动作、快捷键页、速查表都按
@@ -1585,7 +1585,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
   全部表情改用画质 0.65 重新编码（`status-emoji.swift` 的 `quality`），29 个共 5.5 MB，比原来 17 个的 5.9 MB 小。
 - 2026-11-05 用户想「所有图标按 URL 加载、缓存在本地」，用户「按推荐做」：Fluent 动画那套 746 个每个都标着表情字，所以不另做选择器——
   「其他表情」挑到的字有动画版就自动下载、缓存，之后和自带的一样动；没下好、没联网先画系统表情字。对标 Teams、Telegram（动画表情用到时
-  从自己的服务器下、存本机）。放在本仓库单独的 release `emoji-pack-1`（2026-11-05 已发：746 个 + LICENSE.txt，目标分支 macos，不标 latest——App 内更新只认 macos-v*，不受影响；发完跑过联网自检 `KITTY_LIVE_EMOJI_PACK`；不从微软的大文件托管直接下：那不是给 App 实时下载用的、
+  从自己的服务器下、存本机）。放在本仓库单独的 release `emoji-pack-1`（2026-11-05 已发：746 个 + LICENSE.txt，目标分支 macos，不标 latest——App 内更新只认 macos-v*，不受影响；发完跑过联网自检 `LM_LIVE_EMOJI_PACK`；不从微软的大文件托管直接下：那不是给 App 实时下载用的、
   流量算在他们头上）；746 个原文件 1.6 GB（发布后已删，要重新生成从素材仓库再下，照仓库的 assets/<名字>/ 摆进 src/），转好 155 MB（平均 213 KB）在 `out/`，对照表 18.6 KB 打进包里。
   缓存上限 50 MB、不备份不导出不同步；开关「自动下载动画表情」默认开（设置 › 状态屏「动画」、设置 › 提醒「图标」）；下载时只带表情编号。
   有肤色的只做了默认肤色（挑了别的肤色保持静态，全肤色包要大三倍）。
@@ -1633,7 +1633,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
 
 - 用户转来四条反馈（截图是 mac 版）：系统词典卡没排版、能不能加更多免费词典（举了 DeepL 的 api-free）、两个喇叭一个读原文一个把整张卡都念了 +
   想要更好的朗读、启动器 / 剪贴板 / 翻译浮窗想改大小。拍板页 https://claude.ai/artifact/QtfothdcHqttF413ZaZJbD（D1–D5 / S1–S6 / R1–R6 /
-  W1–W4 / X1），用户「全部按推荐」。在检出 `kitty-tools-macos-translate`（分支 `translate-wip`，从 `b7a55e33`）四批各一个提交。
+  W1–W4 / X1），用户「全部按推荐」。在检出 `lm-tools-macos-translate`（分支 `translate-wip`，从 `b7a55e33`）四批各一个提交。
 - 第 1 批词典排版（`13b67633`）：「词典」App 里牛津英汉汉英排在最前时返回的是另一种格式（A. B. 分词性、①② 义项、▸ 例句、中文后带拼音、
   汉译英「词 拼音 英文词性」、繁体跟在词后），`WordLookup.parse` 认出来另走 `bilingualGroups`：词性显示中文名，语域标签和括号说明收成义项后面
   一句淡色小字的注，拼音去掉（D2），‹…› 搭配词、PHRASAL VERB 小节不要（D4）；读音分英 / 美；收起时每条一个例句（D3）。D5 设置里本来就写了
@@ -1659,7 +1659,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
 ### 用户四条 + ⌘Tab 预览（2026-11-06）
 
 - 用户提了四条：截图工具条自定义快捷键、快捷键支持连按两下修饰键、程序坞预览悬停一下再弹、长截图选区大了反复「对不上」；做的过程中又加
-  第 6 条：⌘Tab 切换时也弹窗口预览、和程序坞预览一致。在检出 `kitty-tools-macos-four`（分支 `four-wip`，从 macos `3d2e04e7`）做。
+  第 6 条：⌘Tab 切换时也弹窗口预览、和程序坞预览一致。在检出 `lm-tools-macos-four`（分支 `four-wip`，从 macos `3d2e04e7`）做。
 - **长截图大选区反复对不上**（bug，直接修）：根因不在拼接——离线拿无头 Chrome 渲染的 2880 × 1800 帧和裁成 1400 × 900 的同一串帧比，
   两种大小都接得上八成高的位移、耗时 Release 30 ms 一帧（材料在 `build/research/scroll-large-2026-11-06/`）。是 11-05 改成匀速之后的
   自动滚动不等拼接：速度按「每秒几个选区高」算，两帧之间滚多远 = 速度 × 一轮抓帧、算帧、拼接的时间，而后者跟着选区面积涨（截一张只要
@@ -1696,14 +1696,14 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
 - **第 3 批 ⌘Tab 预览（C）**：`DockPreview/SwitcherWatcher.swift`（按着 ⌘ 才找系统切换器 `AXProcessSwitcherList`、听它的选中）+
   `DockPreview` 的 `fromSwitcher` 模式（切换器上方居中、不按鼠标收、点一张先发 Esc 收起系统切换器）；设置 › 程序坞预览「按 ⌘Tab 时也显示」
   （`Prefs.dockPreviewCmdTab`，默认开）。**本机 macOS 27 上切换器的辅助功能结构没探过**：要人在场跑 `DockPreviewProbeTests/switcher()`
-  （`TEST_RUNNER_KITTY_SWITCHER_PROBE=1`，15 秒内按 ⌘Tab）。规矩在 mac-dock-preview §5½，手测「用户四条」15–19。
+  （`TEST_RUNNER_LM_SWITCHER_PROBE=1`，15 秒内按 ⌘Tab）。规矩在 mac-dock-preview §5½，手测「用户四条」15–19。
 - **别的桌面上全屏的 Chrome 多出两张扁卡片**（用户 2026-11-06，带截图和窗口信息）：全表里主窗口 1760 × 868 之外还有两扇没标题的
   1508 × 178、1760 × 166，伸出主窗口上沿、只部分重叠，「整个套在里面才算表单」漏掉了。`DockWindows.merge` 加一条：没标题、宽 ≥ 高 × 4、
   搭在同一 App 一扇更高的窗口上（相交或贴边）的不列。是 Chrome 的哪个控件没认（按形状认）。
 
 ### 长截图大选区手动滚常对不上、录屏一开始鼠标延迟（2026-11-12，用户转来的两条反馈）
 
-- 在检出 `kitty-tools-macos-recscroll`（分支 `recscroll-wip`，从 macos `17b7a7e3`）做，没并回、没 push。探针 `KittyToolsTests/FeedbackProbeTests.swift`（按需，`TEST_RUNNER_KITTY_LIVE_FEEDBACK_DIR`）。
+- 在检出 `lm-tools-macos-recscroll`（分支 `recscroll-wip`，从 macos `17b7a7e3`）做，没并回、没 push。探针 `LmToolsTests/FeedbackProbeTests.swift`（按需，`TEST_RUNNER_LM_LIVE_FEEDBACK_DIR`）。
 - **长截图**：11-06 那次只修了自动滚动（领先封顶），手动滚没管。实录（真 Chrome 窗口铺满屏 3420 × 1982 像素，DevTools 协议发滚轮模拟触控板一甩带惯性，
   每 34 ms 截一帧存下来）再按 Release 的真耗时离线回放长截图的循环：本机 Release 一轮 = 截 35 ms + 算帧 22 ms + 拼接 13 ms + 固定睡 40 ms，
   一甩 5000 点每秒时两帧之间已经滚了 74% 帧高；机器慢一倍（老机器、15.x 上截得慢）就滚过一整屏，之后往前怎么滚都「对不上」（只和上次接上的那帧比），
@@ -1760,7 +1760,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
   （同容差投票）：WPS 表格的字和网格线在小数位置各自取整，内容分别走了 dy - 1 / dy / dy + 1，315 对 312 票永远不够两倍。
   ③ 容差投票「落在两行之间」两个方向都认；相邻两个位移票差不多时取后一个。④ 诊断日志 `Log.scroll`（只有数）：
   对不上的那一帧每一步的最高票（步骤、位移、票数 / 第二名 / 参与的）、会话结束时接上 / 没动 / 对不上各几帧和长图高度，
-  `log stream --predicate 'subsystem BEGINSWITH "com.yy.kitty-tools.native" AND category == "scroll"'`。
+  `log stream --predicate 'subsystem BEGINSWITH "com.xiaoyi.lm-tools" AND category == "scroll"'`。
 - 验证：新单测（三种选区 × 往下 / 往上 / 惯性的整像素逐像素核对、半像素、滚太快后找回位置）在旧代码上 25 处失败、新代码全过，
   原有长截图单测全过；随机抽查约 290 对帧（重叠一半以内的必须接上且位移对、不重叠的不许接）0 误接 0 漏接；WPS 真帧 8 组
   新代码照样全接上，表格那组接缝看不出错位；算帧耗时不变（Release 整窗口 3420 × 1982 约 10 ms、正文一块约 4.5 ms），接上的一帧拼接 1–2 ms（原来约 1 ms），滚太快后在画布里找回位置约 18 ms（原来 2 ms）；一帧彻底对不上时整屏要约 360 ms（原来约 190 ms，容差投票两个方向都比；1035 × 1079 的选区约 30 ms），`ponytail:` 写在 `fuzzyMatch`。
@@ -1769,7 +1769,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
   （大概是删了它开着的测试文档），压暗那段画面原地不动、亮度一跳就对不上，和拼接无关。
 - **WPS 的 PDF 永远对不上（同日第二轮，用户装上新包后报）**：新包的 `Log.scroll` 显示每次都是「从第一帧起就对不上、还没滚时后面的帧
   彼此一样、三步的票全是 0」。录 WPS 窗口（`ScrollAppProbeTests.watch()`，用户在生成的 PDF 上走一遍长截图）对时间：WPS 把**失焦的
-  窗口整扇压暗**（亮度 97.6 → 76）；按 S 后框选遮罩收起、WPS 拿回焦点的那一下 Kitty 截了第一帧（亮），长截图面板一 makeKey、
+  窗口整扇压暗**（亮度 97.6 → 76）；按 S 后框选遮罩收起、WPS 拿回焦点的那一下 Lm 截了第一帧（亮），长截图面板一 makeKey、
   WPS 失焦变暗，之后每一帧都暗，一张都接不上；鼠标移回面板又 makeKey、点 WPS 又亮，亮暗来回切。拍板「面板不抢焦点」：
   ① `ScrollCapturePanel` 永不当 key，键盘留在被截的 App（WPS 不暗、别的 App 的选中高亮和光标也不变灰，长图和屏上一样）；
   ② 面板上的 Esc、↩、小键盘 Enter、空格、A、⌘C、⌘S、⇧⌘S 在会话开始时挂成临时快捷键（`HotKeyCenter.registerSessionKeys`，
@@ -1813,7 +1813,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
   整块居中、行距 1.25 倍字号；B1 还放不下的段图上留原文，原文和译文交给选区外的译文卡片（B2 只列放不下的段、每段一行原文 + 能选中的译文、
   拷贝译文和 ✕；B3 挂在工具栏另一侧，选区一变 / ✕ / Esc 收；B4 不进出图）；C1 字色不改、C2 不做看原文开关（记进未来计划）。
   规矩在 mac-translate「截图翻译」、mac-whisker capture.md「译文卡片」，手测 HANDTEST「截图翻译盖回的小字」1–23。
-- 在检出 `kitty-tools-macos-overlay`（分支 `overlay-wip`，从 macos `15bcac45`）两批各一个提交：第 1 批排版（`ScreenshotOverlay.layout`
+- 在检出 `lm-tools-macos-overlay`（分支 `overlay-wip`，从 macos `15bcac45`）两批各一个提交：第 1 批排版（`ScreenshotOverlay.layout`
   交回 leftovers、`render` 交回 `Outcome`，截图页传每点几个像素），第 2 批卡片和文档。更新日志 0.8.0 发版时一起写（截图翻译一条 fix）。
 - 用户随后「多检查几遍，看看还有没有能优化的地方，统一对标成熟产品」：第三个提交是复查修正。一是真截图探针
   （测试工程里临时的 `OverlayProbeTests`，留档在 `build/research/overlay-small-text-2026-11-08/`，用官网的应用截图 + 离线假译文），
@@ -1884,22 +1884,22 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
   聚焦和快捷指令、uTools、HapiGo、PowerToys Run / 命令面板、Quicker），截图是 HapiGo 设置里的「扩展」页（它没有插件平台）。
   拍板页在原链接上改成 17 项 https://claude.ai/artifact/XXkottuFbfgdudz9UsANFb（源文件在主检出
   `macos/build/research/script-commands-2026-11-07/decisions.html`），用户「全部按推荐」。总路线「脚本命令 → 脚本列表 →
-  JS 扩展」这次做前两层，JS 扩展照总路线以后另出拍板页。在检出 `kitty-tools-macos-scripts`（分支 `scripts-wip`，从 macos
+  JS 扩展」这次做前两层，JS 扩展照总路线以后另出拍板页。在检出 `lm-tools-macos-scripts`（分支 `scripts-wip`，从 macos
   `29c2d080`）分四批做，各一个提交。对标只写在这里和注释里。
-- 写法（A1–A3）：一个文件一条命令，开头注释 `@kitty.title`（不写用文件名）/ keyword / icon（emoji、SF 符号、同文件夹的
+- 写法（A1–A3）：一个文件一条命令，开头注释 `@lm.title`（不写用文件名）/ keyword / icon（emoji、SF 符号、同文件夹的
   图片）/ mode / description / package / argument1–3（占位文字或 JSON）/ confirm / timeout，也认 `@raycast.` 的同名字段
-  （fullOutput 是全文，compact / silent / inline 都当岛上一行），注释 `#` `//` `--` 都行；第一行 #! 决定解释器，Kitty 自己
+  （fullOutput 是全文，compact / silent / inline 都当岛上一行），注释 `#` `//` `--` 都行；第一行 #! 决定解释器，Lm 自己
   调（不要可执行权限）；`.template.` 不列，扩展名像脚本却没有 #! 的记原因。默认文件夹在数据目录 `scripts/`，另加的文件夹
   只读、不扫子文件夹（`Prefs.scriptFolders`，不注册默认值）；每次呼出启动器在主线程外重读（ponytail：几百个脚本时改按修改时间）。
 - 运行（B3 B4）：工作目录是脚本所在文件夹，标准输入是空的，环境只给 HOME / USER / LOGNAME / SHELL / TMPDIR / LANG + PATH +
-  KITTY_SCRIPT_DIR / KITTY_DATA_DIR / KITTY_VERSION；PATH 第一次用时 `$SHELL -l -i` 读一遍记进偏好（`Prefs.scriptShellPath`，
+  LM_SCRIPT_DIR / LM_DATA_DIR / LM_VERSION；PATH 第一次用时 `$SHELL -l -i` 读一遍记进偏好（`Prefs.scriptShellPath`，
   不注册默认值），3 秒没读到用 /opt/homebrew/bin:/usr/local/bin + 系统目录、这次运行不再试；默认 60 秒超时、岛上「停止」
   （`Subprocess` 的 stopsOnCancel，只停脚本本身，ponytail：它起的子进程可能留着）；输出去颜色码、最多读 1 MB。
 - 输出（B1 C2）：island 最后一行 / paste / copy / full（启动器里原地的输出页，↩ 粘贴、⌘C 复制、Esc 返回）/ list（一行
   「标题⇥副标题」或 Script Filter 的 JSON，停手 0.15 s 重跑、杀掉上一次、每次最多 10 s，结果行 Kind `scriptResult`）/ none；
   出错一律岛上红字最后一行。参数（B2）：「别名 / 标题 空格 文字」，必填没填时副标题「输入「tq 空格 城市」」。
 - 安全（B5）：拖进设置导入先看全文；带下载标记的脚本第一次跑之前启动器里先给全文（↩ 运行就去掉标记，去不掉的这次运行里记着）；
-  写了 confirm 的上膛（危险色）；自己写的、改过的不问。界面上写明「以你的身份运行，能用 Kitty Tools 已有的授权」。
+  写了 confirm 的上膛（危险色）；自己写的、改过的不问。界面上写明「以你的身份运行，能用 Lm Tools 已有的授权」。
 - 「命令」表（C3 C4）：内置 12 个关键词命令 + 14 个系统命令 + 自带脚本 + 我的脚本，每条别名和开关；别名改了旧词不再认，
   只存改过的（`launcherCommandAliases` / `launcherCommandsOff`，注册默认值 ""，跟着设置导出、同步——E1）；内置命令不改各自的
   解析，搜索一开头把别名换回原关键词、原关键词改掉 / 关掉的挡掉（`LauncherCommands.canonical`）；撞词（含网页搜索关键词）描橙框。
@@ -1930,14 +1930,14 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
   没改（ponytail）：改了别名后 tx、remind、「本机ip」这类同义词照旧认；关掉 open 连带关掉空格开头的文件搜索。
 - **第二轮**（2026-11-07，用户四问：给 AI 的开发规范、图标能不能用图片地址 / 网址、我的脚本要排最前、对照业界标准）：
   拍板页 https://claude.ai/artifact/MQm71TJZzcANmCNniBoa8i（源文件在主检出
-  `macos/build/research/script-commands-round2-2026-11-07/decisions.html`），用户「全部按推荐。在 Kitty 里直接让 AI 写我的意思
-  就是一份给 AI 的写法说明，不是让 AI 写」——所以 A1 从「启动器里原地让 AI 写」改成**只给一份写法说明**（Kitty 不调模型），
+  `macos/build/research/script-commands-round2-2026-11-07/decisions.html`），用户「全部按推荐。在 Lm 里直接让 AI 写我的意思
+  就是一份给 AI 的写法说明，不是让 AI 写」——所以 A1 从「启动器里原地让 AI 写」改成**只给一份写法说明**（Lm 不调模型），
   D2 的「用 AI 写脚本」换成「复制脚本写法说明（给 AI）」。三批各一个提交：
   - 第 1 批（`7b3198f9`，A1 A2 D2）：`Launcher/ScriptAIGuide.swift`（中文 Markdown：格式、字段、六种结果方式、列表、环境、硬规矩、
     例子，最后一段留给用户写想做什么）；设置「脚本命令」加「让 AI 来写」（复制写法说明、从剪贴板新建——去 ``` 围栏、要 #! 开头、
     按关键词起名、先看全文再存）；启动器两条内置动作「新建脚本」「复制脚本写法说明（给 AI）」。
-  - 第 2 批（`f8519ba7`，B1 B2 C1）：`@kitty.icon` 能写 https 网址（下载一次、10 秒、≤1 MB、必须是图片，按网址 SHA-256 存进
-    数据目录 `script-icons/`，以后只读缓存；http 不认；ponytail：缓存不清理）、`@kitty.iconDark`；读不出来 / 下不下来的原因在
+  - 第 2 批（`f8519ba7`，B1 B2 C1）：`@lm.icon` 能写 https 网址（下载一次、10 秒、≤1 MB、必须是图片，按网址 SHA-256 存进
+    数据目录 `script-icons/`，以后只读缓存；http 不认；ponytail：缓存不清理）、`@lm.iconDark`；读不出来 / 下不下来的原因在
     「命令和别名」那一行橙字（`Launcher/ScriptIcons.swift`）。「命令和别名」我的脚本 → 自带脚本 → 关键词命令 → 系统命令、
     组里按名字排，上面「全部 / 我的脚本 / 自带脚本 / 内置」和「只看开着的」。
   - 第 3 批（D1 D3 D4）：脚本行 ⌘K 接在「打开」后面加「编辑脚本 ⌘E」「改别名…」（打开设置的「命令和别名」只列这一条、别名框
@@ -1989,7 +1989,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
     导入 `.template.` 的模板说清楚要填值改名才列出来、点开头的去掉点；「命令和别名」页脚写准（只打这个词时脚本排第一，接了空格
     和文字时内置命令先认）；看全文那 1 秒里「运行」画成禁用（`ScriptReview.isSettled`）；导入后岛上那句按能不能跑说。
   - 没改（设计层面，记在这里）：信任只认下载标记——git clone、curl、Homebrew 拿到的脚本没有标记、不先看全文；同一个用户下的
-    别的程序能往脚本文件夹放脚本、借 Kitty 的授权（「以你的身份运行」这个拍板本身的代价）；看全文只覆盖这一个文件，`source`
+    别的程序能往脚本文件夹放脚本、借 Lm 的授权（「以你的身份运行」这个拍板本身的代价）；看全文只覆盖这一个文件，`source`
     进来的同目录文件看不到。符号链接的脚本工作目录、相对图标按链接所在的文件夹算（不按真文件）。
   - 对标（Raycast 脚本命令官方说明、Alfred Script Filter、社区脚本库计数）后的差距出了第三轮拍板页 https://claude.ai/artifact/3JNjBqx61xWRT4nrwoWA3S（源文件在主检出
     `macos/build/research/script-commands-round3-2026-11-08/decisions.html`）：全文边跑边显示 / 颜色 / ⌘R，列表 url、path、
@@ -2016,10 +2016,10 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
   - 第 2 批 列表结果（B1–B3）：JSON 每条多认 `url`（有协议的；`file:` 当文件）、`path`（~ 展开、相对的按脚本文件夹算；社区写法
     `type: file` 的 arg 也当路径）→ ↩ 打开（不记使用），网址行 ⌘↩ / ⌘C 复制网址，文件行 ⌘↩ 在访达中显示、⌘Y 快速查看、⌘C 复制路径、
     ⌘K 多「快速查看」；行右侧写「网址」「文件」（拍板写的是「打开」，做出来和底栏左边的种类名重复成两个「打开」，改成种类、↩ 打开写在
-    底栏主动作上）。`icon`（字符串同 `@kitty.icon` 但不认网址：一列几十条各下载一次、还能当信标；对象 `{"type": "fileicon", "path"}`
+    底栏主动作上）。`icon`（字符串同 `@lm.icon` 但不认网址：一列几十条各下载一次、还能当信标；对象 `{"type": "fileicon", "path"}`
     取那个文件在访达里的图标——新的 `ScriptCommand.Icon.file`，`ScriptIcons.fileIcon` 主线程外取 `effectiveIcon` 画成 96 像素，
     超过 300 张整批忘掉重取；`{"path"}` 是图片），文件结果没写图标时用它自己的图标；`autocomplete`（⇥ 填成「打的关键词 空格 它」，
-    普通列表接着重跑）；`text.copy`（⌘C 复制它；⌘↩ 仍复制 ↩ 会用的那个，所以 ⌘K 另列「复制结果」）。**`@kitty.filter`**（只认列表，
+    普通列表接着重跑）；`text.copy`（⌘C 复制它；⌘↩ 仍复制 ↩ 会用的那个，所以 ⌘K 另列「复制结果」）。**`@lm.filter`**（只认列表，
     写了就不收参数）：这次呼出里第一次打到「关键词 空格」跑一次（`filterTask`，打字不撤它），结果按标题、说明、拼音全拼和首字母过滤
     （`LauncherModel.filtered`：`LauncherMatch.score` 大于 0 的按分排、同分按脚本给的顺序），收起时清掉；没跑成的那一行不过滤。
     两份写法说明（给 AI 的、设置里的）补上这些字段。
@@ -2049,7 +2049,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
     一个选项的标题正好是另一个的 value 时认错——先认一字不差的标题、再不分大小写、最后 value；没配上的引号里打空格就算到下一个
     参数、最后一个参数里有空格就出界——没配上的引号拿走剩下的全部、打到最后一个就一直是它；`""` 填回去变成空的——`quoted("")`
     是 `""`；按住 ⌃ / ⌥ 时的说明连密码一起显示、⌃↩ / ⌥↩ 拿密码去网页 / 访达里搜——打着密码时这两样都没有；看全文后下拉不对
-    不响——响；列表模板的提示教人写 confirm（列表写了读不成）——列表的提示换成 `@kitty.filter`。没改：`"a"b` 这种引号在词中间的
+    不响——响；列表模板的提示教人写 confirm（列表写了读不成）——列表的提示换成 `@lm.filter`。没改：`"a"b` 这种引号在词中间的
     切成两段（和 shell 不一样，少见）。
   - 第 4 批 每条命令的快捷键（D1）：「命令和别名」表多一列「快捷键」（同快捷键页的 `HotKeyRecorder`，`KeyTarget.command`，
     宽 116；规矩同全局动作——要带修饰键、不收通用编辑键、不认连按两下；和全局动作、别的命令两边一起查重；录错 / 注册不上的
@@ -2076,8 +2076,8 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
 
 ### 访达右键（第十一族，2026-11-08 立项）
 
-- 有人想把「超级右键」（访达右键增强）加进来；11-04 定过留在 Kitty Box（7zz 破零依赖、菜单画在访达里看不出是哪个 App）。
-  11-08 重新评估：Kitty Box 一直没发布（同日用户说不开发了），新建文件 / 拷贝路径 / 用 App 打开本来就不需要 7zz。拍板页
+- 有人想把「超级右键」（访达右键增强）加进来；11-04 定过留在 Lm Box（7zz 破零依赖、菜单画在访达里看不出是哪个 App）。
+  11-08 重新评估：Lm Box 一直没发布（同日用户说不开发了），新建文件 / 拷贝路径 / 用 App 打开本来就不需要 7zz。拍板页
   https://claude.ai/artifact/QdgogaSGLrWapmF9BErhaH（源文件在主检出 `macos/build/research/finder-menu-2026-11-08/decisions.html`），
   对标超级右键（iRightMouse）、ToMenu、OpenInTerminal、Menuist、Raycast / Alfred 的文件动作，用户「全部按推荐」。对标只写在这里和注释里。
 - 拍板：做子集——访达右键第一层「新建文件 ▸」「拷贝路径」「用 X 打开」（默认只有终端，设置里加），新的一族「访达右键」（默认关，
@@ -2088,16 +2088,16 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
   扩展的沙盒例外只有读 App 偏好一条；App 不在沙盒里，写文件不用一个个文件夹授权。设置页（`Settings/FinderMenuTab.swift`）第一组
   是开关 + 系统里扩展开没开（「去打开…」直接到 系统设置 › 通用 › 登录项与扩展；15.0 / 15.1 系统设置里没有入口，给一条 pluginkit
   命令），第二组是「用 App 打开」的列表。运行中打开开关、系统里还没开扩展时直接弹出系统设置那一页。家族色自定义的石板蓝，
-  图标 `kitty.finder.menu`（`icons/feature/`，菜单 + 光标）。
-- 实测（11-08，本机临时打开 Gatekeeper，用同样签法的 Kitty Box 扩展）：从网上下载的、不公证的 App 被拦 →「仍要打开」放行 →
+  图标 `lm.finder.menu`（`icons/feature/`，菜单 + 光标）。
+- 实测（11-08，本机临时打开 Gatekeeper，用同样签法的 Lm Box 扩展）：从网上下载的、不公证的 App 被拦 →「仍要打开」放行 →
   登录项与扩展里打开 → 访达加载扩展，不会再单独弹框。**没验**：App 内更新换掉整个 App 后，系统设置里的开关还在不在。
-- 分批（检出 `kitty-tools-macos-finder`，分支 `finder-wip`，从 macos `8bbc2f8d`；0.8.0 发布后 rebase）：
+- 分批（检出 `lm-tools-macos-finder`，分支 `finder-wip`，从 macos `8bbc2f8d`；0.8.0 发布后 rebase）：
   - 第 1 批：扩展 target、App 收动作（拷贝路径、用 App 打开）、开关和设置页、文档。
   - 第 1 批 `1407f417`：扩展 target、App 收动作（拷贝路径、用 App 打开）、开关和设置页、文档；独立评审后改了：脚本 / 可执行文件 /
     终端配置「用 X 打开」只交给编辑器（终端登记了 .command、.tool、可执行文件和 .terminal，给它就跑）、引导里勾上的走完刘海岛说
     「还要在系统设置里打开」、扩展直接把网址投给包着它的 App（不按 scheme 找：别的 App 能声明同一个 scheme）、空白处 / 选中的
     按菜单种类记在 tag 里分开、网址把 App 冷启动时先存着等起来再做。
-  - 第 2 批：新建文件——空白处右键最前面「新建文件 ▸」：自带五种（文本、Markdown、Word、Excel、PPT，模板从 Kitty Box 拿来的，
+  - 第 2 批：新建文件——空白处右键最前面「新建文件 ▸」：自带五种（文本、Markdown、Word、Excel、PPT，模板从 Lm Box 拿来的，
     自己做的、元数据是空的，`Resources/new-file/`）、数据目录「新建文件模板」文件夹里放的每个文件（扩展为列菜单多一条只读例外）、
     「自定义后缀…」（App 弹框，`Prefs.finderLastSuffix` 记上次的，「以后列在「新建文件」里」默认勾着，已有这个后缀的模板就不放）、
     「打开模板文件夹」；App 拷一份进去、重名加「 2」、日期改成现在。模板文件夹不放例子。独立评审后改了：数据目录、模板文件夹、
@@ -2136,10 +2136,10 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
       隐藏临时名，拷完用「已存在就报错」的改名落到正式名字，移动的这时才删原件，停了 / 失败只删临时名；名字在真正动手时才算
       （不分大小写）；「停止」停自己那一批；复制符号链接拷链接本身；剪切的清单只在内存里（偏好只给扩展留几项和 changeCount，
       App 启动时清掉）；常用文件夹不注册默认值、不跟着导出 / 导入走（同截图的存储文件夹）。跨卷移动有按需跑的实测
-      （`TEST_RUNNER_KITTY_LIVE_VOLUME=1`，挂一个 20 MB 的磁盘映像）。
+      （`TEST_RUNNER_LM_LIVE_VOLUME=1`，挂一个 20 MB 的磁盘映像）。
     - 第 2 批 `dbf48b7e`：压缩 ▸ ZIP、7Z（D1，`Archives`：系统 tar；zip 名字标 UTF-8（`zip:hdrcharset=UTF-8`，访达和 ditto 打的
       不标）、不带 __MACOSX / ._* / .DS_Store；只选一个包时走 ditto，带着扩展属性；不同文件夹里的同名东西不打；名字太长截短）；
-      解压到这里（D2：zip、7z、tar 一族；`ZipNames` 从 Kitty Box 搬来，没标 UTF-8、又不是合法 UTF-8 的名字按 GB18030 解，
+      解压到这里（D2：zip、7z、tar 一族；`ZipNames` 从 Lm Box 搬来，没标 UTF-8、又不是合法 UTF-8 的名字按 GB18030 解，
       有加密的条目先问密码；先解进隐藏临时文件夹，一样东西放到包旁边、几样改成包的名字；系统 tar 自己会带上隔离标记、
       不解绝对路径和 ..，实测）；修复乱码文件名（D3，`NameRepair`：GBK 被读成 CP437 / MacRoman / CP1252 / Latin-1、UTF-8 被读成
       后三种；扩展里一份逐字一样的判断决定出不出这一项；刘海岛带「撤销」）。共用的几件收进 `FileMoves`（`enqueue` 一条队、
@@ -2158,7 +2158,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
       并缓存，App 偏好只开一次、App 位置记着，扩展一起来先把菜单搭一遍（符号字体第一次要 30–60 ms），`47bf9474`。
       ② 图标要彩色：出了三种样子（彩色方块 + 白符号 / 彩色线条 / 彩色实心），用户选 A——每一项是按类上色的方块里一个白色符号
       （mac-whisker settings.md 有规格）。③ 菜单可能太长：设置里加「收进一个子菜单」（`Prefs.finderMenuGrouped`，默认关、照旧平铺），
-      打开后第一层只多一项「Kitty Tools ▸」（品牌粉方块里一个白色爪印），我们的项都在它里面。
+      打开后第一层只多一项「Lm Tools ▸」（品牌粉方块里一个白色爪印），我们的项都在它里面。
     - 用户「超级右键多检查几遍、看看还能优化什么」「基础统一对标成熟产品」（11-08）：分三路独立检查（文件操作安全、扩展和交接、
       和成熟产品逐项对照，对照读了 RClick、FinderRight、OpenInTerminal 等的源码）。扩展和交接那一路的修正 `a066b445`
       （投给正在运行的那份 App、问密码先点刘海岛、外接盘也出菜单、退出时清剪切……）。基础对齐一批：做不成时刘海岛说原因
@@ -2179,7 +2179,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
       按停止不管用；粘贴到原文件夹被拒时剪切也作废了；排队时目标文件夹被删会被 ditto 建回来；「不带扩展名」把「Release v1.2」
       截成「Release v1」（只去系统认得的扩展名）；名字长度按字符算（不按字节）。扩展判断变灰改成只比路径字面、不碰文件，
       常用 / 最近文件夹只有主目录第一层的取访达里的名字和图标——扩展在沙盒里看文稿、桌面里面的东西可能让系统替它要授权。
-      U 盘有按需跑的实测（`exFATVolume`、`caseClashAcrossVolumes`，`TEST_RUNNER_KITTY_LIVE_VOLUME=1`）。
+      U 盘有按需跑的实测（`exFATVolume`、`caseClashAcrossVolumes`，`TEST_RUNNER_LM_LIVE_VOLUME=1`）。
       之后用户从对照报告里「按推荐」挑了 4 个新功能：解压只压了一个文件的 .gz / .bz2（系统的 gunzip / bunzip2，带上隔离标记；
       RAR 要下载样本来验，先没做）、右键一个文件夹「粘贴 N 项到这个文件夹」、「新建文件 ▸ 从剪贴板新建」（图存 PNG、文字存 .txt，
       App 看剪贴板，扩展不读）、拷贝哈希时剪贴板里原来是同样长的校验值就顺带比一下。没做：子菜单分层、移动后撤销（下一批）、
@@ -2262,12 +2262,12 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
     （`FileMoves.enqueue`：超过 1 秒挂进度条「3/20」和「停止」，停了什么都不拷），一次最多 50 张；还没从 iCloud 下载的不读。
     AppDelegate 里等模型那一段拆成 `prepareRecognition`，截图识字照旧走 `recognizing`。第 2 批（A1 工具栏按钮）先问了用户要不要
     「控制访达」的授权：苹果文档写明扩展管不到的位置点工具栏按钮时 selectedItemURLs / targetedURL 都是 nil，iCloud 文件夹多半就是。
-  - 第 2 批（A1，2026-11-18 用户选「要授权」）：访达工具栏按钮「Kitty Tools」（`toolbarItemName` / `ToolTip` / `Image`：`pawprint`
+  - 第 2 批（A1，2026-11-18 用户选「要授权」）：访达工具栏按钮「Lm Tools」（`toolbarItemName` / `ToolTip` / `Image`：`pawprint`
     模板图；系统不让替用户放，设置页脚写怎么拖上去）。有选中的同右键选中的、没选中同右键空白处；两样都拿不到（iCloud 云盘、
     网盘）时菜单照全的列（`FinderMenu.blind`：空白处的项、按类型才出的项都列上），点了交的网址不带文件、带 `finder=items /
     folder / auto`（拷贝路径、在“X”中打开是 auto：选中的，没选中就是这个文件夹）。App 先核对凭证（`FinderLink.finderScope`：
     别人借它让 App 去读访达不行），再跑 osascript 问访达（`finderScript`：`insertion location` + `selection as alias list`，POSIX
-    路径、NUL 隔开；进程外，第一次时系统问要不要让 Kitty Tools 控制访达），换上文件（`withFiles`）照常走 `parse`。没授权（−1743 /
+    路径、NUL 隔开；进程外，第一次时系统问要不要让 Lm Tools 控制访达），换上文件（`withFiles`）照常走 `parse`。没授权（−1743 /
     −1744）刘海岛带「打开系统设置」，用户点了取消（−128）不说。设置 › 访达右键第一组多一行「控制访达」（`Permissions.automation`：
     允许 / 没问过 / 拒绝过，没问过点了跑一句问访达名字的 AppleScript 让系统问）；桌面或文稿同步在 iCloud（`isUbiquitousItem`，本机
     没开这项，没真机验过）时页脚下面多一行橙字。Info.plist 的 NSAppleEventsUsageDescription 加了这一条（中英）。功能关着时点按钮
@@ -2292,7 +2292,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
     作废了原样补发 ⌘V。只要辅助功能，不用自动化授权。没验的：访达里的真按键（改名框、搜索框、前往文件夹、显示简介、桌面、分栏
     视图、Quick Look 开着时），HANDTEST「访达 ⌘X / ⌘V 手测」。
   - **格式扩充**（2026-11-25，用户转来「打包和解压的格式太少，能不能参考 GitHub 开源项目」，拿一张十几种格式的下拉菜单作参考）。
-    拍板页 https://claude.ai/artifact/XR3uDu7zwSdjc5DWfF49QG（源文件、实测全表、对标调研、脚本在 `kitty-tools-windows` 检出的
+    拍板页 https://claude.ai/artifact/XR3uDu7zwSdjc5DWfF49QG（源文件、实测全表、对标调研、脚本在 `lm-tools-windows` 检出的
     `macos/build/research/archive-formats-2026-11-25/`），14 项用户「全部按推荐」。结论：开源项目的格式表、选项、交互可以参考，
     程序和代码不进 App（零依赖；7-Zip / unRAR / XADMaster / wimlib / lrzip 的许可；Keka 1.0 起闭源），自己写压缩算法不值得；
     用系统自带的工具。实测（macOS 27.0.1，别重测）：系统 tar 是 bsdtar 3.5.3 / libarchive 3.7.4（15.0–15.3 是 3.5.3，15.4 起 3.7.4，
@@ -2301,7 +2301,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
     Apple gzip 487 认 gz / bz2 / Z / xz / lz；compression_tool 认 .xz / .lzma；Compression 框架能编解 brotli（2 级）、它的 LZ4 是苹果
     自己的封装；hdiutil 的 `-puppetstrings` 对 `-srcfolder` 一直给 -1（没进度）；aa 短密码报 Invalid password。27 的「归档实用工具」
     登记了 7z、tar.xz、aar，没有 RAR、ISO。截图里的 ZSTD、LZ4、LRZIP、SNAPPY、WIM 要第三方，RAR 压缩是专有的，都不做。分三批（`archive-wip`，
-    检出 `kitty-tools-macos-archive`，从 origin/macos de6c3bff）：
+    检出 `lm-tools-macos-archive`，从 origin/macos de6c3bff）：
     - 第 1 批（F3 解压扩充）：tar 一族的 .tar.lzma / .tlz、.tar.lz、.tar.Z / .taz，.cpio、.cpgz、.xar 交给 tar；只压了一个文件的
       .xz、.Z、.lz 交给 gunzip，.lzma 交给 compression_tool（`Archives.tool(for:)` / `singleFileCommand`）；.aar 交给 `aa extract`；
       Deflate64 的 zip（tar 报「deflation-64-bit」）清掉临时文件夹换 `/usr/bin/unzip` 再解（不加 -q：密码不对时它在标准错误上说
@@ -2357,7 +2357,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
     被安全软件拦着不让跑时照样是 true；访达扩展不走 TCC，系统那边没有「拒绝过」的记录，「重新授权」就是在系统设置里关掉再打开。
     改成设置 › 访达右键 现看扩展进程在不在（`NSRunningApplication.runningApplications(withBundleIdentifier: <App id>.finder)`，
     公开接口；本机 27.0.1 看过访达开着、扩展打开着时它一直跑着）：系统记着打开、访达开着、扩展却没在跑（隔 3 秒再看一次）时
-    那一行换成橙色 !、「打开了，但访达没有把它跑起来」、按钮「去重新打开…」，页脚说去安全软件里放行「KittyToolsFinder」、
+    那一行换成橙色 !、「打开了，但访达没有把它跑起来」、按钮「去重新打开…」，页脚说去安全软件里放行「LmToolsFinder」、
     「拷贝位置」给出包里扩展的路径（`FinderMenuTab.extensionState`）。不替用户跑 pluginkit（同 15.0、15.1 那条只给命令）。
     「控制访达」拒绝过时页脚另说去 自动化 里打开、列表里没有时用「tccutil reset AppleEvents <App id>」清掉再问（能拷贝）。
     同一类顺手补的两处（用户「注意一下其他的权限会不会也存在同样的问题」）：「⌘X 剪切、⌘V 移动」授权显示有、拦截却建不起来
@@ -2366,26 +2366,26 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
     蓝牙、文件夹拒绝后都带去系统设置那一页；登录项「需要批准」有按钮；正在播放服务被拦有分布式通知的退路。手测 `HANDTEST.md`
     「访达扩展没在跑」。
   - **访达右键下一版：收敛**（2026-12-09，用户「访达右键也需要开始优化了，朝着好的方向优化一个版本」）。拍板页
-    https://claude.ai/artifact/HGHY78HdP81WmwhVdXPwkM（源文件在 `kitty-tools-windows` 检出的
+    https://claude.ai/artifact/HGHY78HdP81WmwhVdXPwkM（源文件在 `lm-tools-windows` 检出的
     `macos/build/research/finder-menu-v2-2026-12-09/decisions.html`），12 项用户「全部按推荐」。判断：一个月 7 轮做到 15 项，功能已经
     比几家对标的全；问题是菜单太长（右键一个文件第一层默认多 7 项）、设置页 15 个开关各一行小字、HANDTEST 8 节 138 条一条没勾。
     这一版不加大功能。对标：苹果 HIG「Context menus」（项少、按相关性排、用不上的藏起来、子菜单最好一层）、Windows 11 2026-10 的
     「自定菜单」、MouseBoost Pro（最常用的钉在第一层）、ClickShelf（第一层或子菜单）、OpenInTerminal（收进子菜单）、iMenuX。
     不做：拖动排序（11-17 定过）、改菜单项的名字、图片转换（7 家里 5 家有，访达「快速操作 › 转换图像」就是）、批量改名、隔空投送、
     拷贝路径的更多写法、给菜单项设快捷键、改图标样式、「已经能用了」的确认。Windows 这一版不跟（资源管理器右键本来就是一项
-    「Kitty Tools ▸」），外接盘、翻译图中文字、钉到屏幕等 Windows 0.6.0 核验完再评估。三批在 `claude/finder-v2`（工作树
-    `kitty-tools/.claude/worktrees/finder-v2`，从 origin/macos 834b2e99）：
-    - 第 1 批（A1–A4）：每一项三选一「第一层 / 收进「Kitty Tools ▸」/ 不显示」（`FinderMenuItem`：原来的显示开关
+    「Lm Tools ▸」），外接盘、翻译图中文字、钉到屏幕等 Windows 0.6.0 核验完再评估。三批在 `claude/finder-v2`（工作树
+    `lm-tools/.claude/worktrees/finder-v2`，从 origin/macos 834b2e99）：
+    - 第 1 批（A1–A4）：每一项三选一「第一层 / 收进「Lm Tools ▸」/ 不显示」（`FinderMenuItem`：原来的显示开关
       `finderMenu<名字>` 照旧，另加 `finderMenuTop<名字>`，都注册默认值、跟着导出和同步）。默认第一层：按类型才出的那一项排最前
       （解压到这里、拷贝图中文字、转文字、修复乱码文件名），然后新建文件、拷贝路径、移动到、压缩为；其余收进最后一项
-      「Kitty Tools ▸」，末尾「自定菜单…」（网址 `do=settings`，落到 设置 › 访达右键「右键菜单」那一组）；选中的全是压缩包时不出
+      「Lm Tools ▸」，末尾「自定菜单…」（网址 `do=settings`，落到 设置 › 访达右键「右键菜单」那一组）；选中的全是压缩包时不出
       「压缩为」；剪切过的「粘贴」总在第一层；工具栏按钮的菜单不套子菜单。「在“X”中打开」成了一项 `openWith`（默认收进去），
       「复制到」从「移动到」拆出 `copyTo`。旧写法迁移（`FinderMenuItem.migrateLegacy`，`Prefs.migrate` 和同步落下后）：开着
       「收进一个子菜单」且放哪一项都没存过 → 每项收进去，**旧键不删**（评审：删了和旧版本的电脑同步会来回打架；不删也不会反复迁移）；
       「移动到」关着、「复制到」没存过 → 复制到也关（新的设置页关「移动到」时总把复制到的开关明写下来）。设置页改「移动到」时
       只写变了的键。和旧版本的电脑同步时，旧版本那边关了又开「移动到 / 复制到」，这边只有移动到跟着开（ponytail，都升级了就没有）。
     - 第 2 批（B1 B2 C1）：设置 › 访达右键「右键菜单」一组 = 菜单预览（`Settings/FinderMenuPreview.swift`：切换右键文件 / 图片 /
-      压缩包 / 空白处，画第一层和展开的「Kitty Tools ▸」；排法 `FinderMenuItem.layout`，和扩展的 build 一个排法、符号单测比对；
+      压缩包 / 空白处，画第一层和展开的「Lm Tools ▸」；排法 `FinderMenuItem.layout`，和扩展的 build 一个排法、符号单测比对；
       图标照扩展的彩色方块，App 另出一份访达菜单图标 `Assets.xcassets/FinderIcons`，`build-icons.swift finder` 两边一起出）+ 每项
       一行（图标、名字、ⓘ、定宽的三选一）；原来每行「在哪右键」的小字去掉、做法挪进 ⓘ（`FinderMenuItem.info`）；「压缩时跳过 ›」
       缩进跟在「压缩为」下面；归别的功能的几项那个功能开着才列。模板文件夹、⌘X 剪切 ⌘V 移动、解压后移到废纸篓挪进「高级…」。
@@ -2398,11 +2398,11 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
       能推出、本地、写得了、看得见，且 `volumeIsInternal` 不是 nil——**磁盘映像是 nil，真外接盘是 false**，2026-12-09 本机挂映像实测，
       读卡器里的卡没实测；App 只问点的那一块盘，不挨个问别的卷）。图片右键「翻译图中文字」（只选一张、「翻译」开着；`translateInPanel`
       同钉图的翻译）、「钉到屏幕」（选中的都是图片、「截图」开着；`PinBoard.clipboardFrame` 让开已有的，一次最多 5 张），默认都收进
-      「Kitty Tools ▸」。手测 138 条并成一张「访达右键冒烟」（HANDTEST），旧的 8 节原样挪到 `docs/archive/HANDTEST-finder-2026-11.md`。
+      「Lm Tools ▸」。手测 138 条并成一张「访达右键冒烟」（HANDTEST），旧的 8 节原样挪到 `docs/archive/HANDTEST-finder-2026-11.md`。
   - **关掉菜单图标**（issue #85，2026-12-10，拍板页 https://claude.ai/artifact/MEfHZda11fNSafJkSUjw1x 用户「#85 #86 按推荐」）：macOS 15 上
     访达自己的右键项没有图标，我们的项带着彩色方块，字往右错开一截。设置 › 访达右键「右键菜单」预览下面一行「菜单里显示图标」
     （`Prefs.finderMenuIcons`，默认开、各系统一样——11-08 用户选的彩色方块不变；注册了默认值，跟着导出和同步）。关掉时扩展在交给访达
-    之前把整棵菜单的图标去掉（`FinderMenu.withoutIcons`：第一层、「Kitty Tools ▸」、子菜单里的文件夹 / App / 文件类型都去掉——同一个
+    之前把整棵菜单的图标去掉（`FinderMenu.withoutIcons`：第一层、「Lm Tools ▸」、子菜单里的文件夹 / App / 文件类型都去掉——同一个
     菜单里有的带有的不带，字照样错开），右键和工具栏按钮的菜单都是，工具栏按钮自己的图不动；设置页预览跟着不画图标，下面每一项那一行
     的图标照旧（认项用）。11-08「关掉菜单图标」、12-09「改图标样式」两次列过不做，理由是「算不上必须」；这次有人要、只是外观上的修，
     产品方向页「外圈只修不扩」里算修。没做：15 上默认关（拍板页 b）、只去掉彩色方块留 App / 文件夹图标（拍板页 b）。
@@ -2411,7 +2411,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
 
 - 用户转来的需求：截图框选时鼠标移到侧栏、工具栏、列表、卡片、按钮上就框出那一块，单击截下；问能不能做、能不能对齐市面上的。
   拍板页 https://claude.ai/artifact/2W5EqQuQohfGTvVdk3fEKz （源文件和探针在主检出 `macos/build/research/shot-element-detect/`），
-  15 项，用户「全部按推荐」（同日另问过性能、要不要开关，答复在拍板页 D1 / E1 的思路里）。在检出 `kitty-tools-macos-element`
+  15 项，用户「全部按推荐」（同日另问过性能、要不要开关，答复在拍板页 D1 / E1 的思路里）。在检出 `lm-tools-macos-element`
   （分支 `element-wip`，从 macos `15bcac45`）分两批做；原定 **0.8.0 发布之后**才并回 macos（A2），11-08 用户说「都合并到 macos 并推送」，以合并提交并回。对标只写在这里和注释里。
 - 对标（只读网页）：做元素识别的只有 Snipaste、PixPin，都靠系统辅助功能接口，交互一样——Tab 切「只认窗口 / 认元素」、
   滚轮往上大一层；都没有图像兜底，浏览器网页要用户自己打开无障碍。PixPin 默认开、Snipaste 的 Mac 版默认关。iShot（沙盒）、
@@ -2421,7 +2421,7 @@ https://claude.ai/artifact/NQLWKFVipMqoqDabJ2ZQTf 当时没回，11-18 拍板页
   被别的窗口盖着的点上，系统级查询返回的是盖在上面的 App（会查到自家遮罩），App 级查得到被盖着的那个。替 Electron 设
   `AXManualAccessibility` 要几秒才建好、一直开到它退出（VS Code 870 个元素、一个点上 8–10 层），不做（B2）。拍整棵树一扇窗口
   4–188 ms，不拍（B1）。Vision 矩形检测对界面基本全错；自写的分界线检测平的界面能用、复杂背景乱框，不做图像兜底（B3）。
-  第 1 批用产品代码再量：第一次问某个 App 27–37 ms（Kitty Tools 自己的 SwiftUI 设置窗 107 ms），同一个进程里之后 0.1–9 ms。
+  第 1 批用产品代码再量：第一次问某个 App 27–37 ms（Lm Tools 自己的 SwiftUI 设置窗 107 ms），同一个进程里之后 0.1–9 ms。
 - 做法：冻结时窗口列表多记归哪个进程（`ScreenCapture.Window`、`Shot.owners`）；悬停时 `ElementFinder.query`（App 级命中测试 +
   `AXUIElementCopyMultipleAttributeValues` 一次读种类名 / 位置 / 大小 / 父级，最多 48 层）→ `layers`（裁进窗口和包住指针的
   上层、宽高 < 24 点不算、和窗口差不到 4 点的去掉、相邻差不到 4 点的并成一层留外面的）+ 窗口那层。悬停停在最小那层（C1），
@@ -2486,7 +2486,7 @@ Alfred 的 Related Apps、BetterTouchTool 按 App 停用，调研和测开销的
 - 没做 / ponytail：本 App 的浮层开在名单 App 上面时前台还是它，按快捷键收不回浮层（Esc、点外面照常）；整张名单在同步里算一项，
   两台同时各加一个 App 会丢一个（同剪贴板「不记录」的 App）；切到名单 App 到收到通知之间那几毫秒按下的还归本 App（推断，没测）。
 
-**鼠标按键（issue #92，2026-12-13）**（Yezh1i 想在平滑滚动里加一整套鼠标按键映射和手势：侧键、中键触发 Kitty 动作，双击 / 长按 /
+**鼠标按键（issue #92，2026-12-13）**（Yezh1i 想在平滑滚动里加一整套鼠标按键映射和手势：侧键、中键触发 Lm 动作，双击 / 长按 /
 按住拖动 / 按键加滚轮，按 App 覆盖；用户「快捷键页能设就好，不用往平滑滚动里加」）。拍板页
 https://claude.ai/artifact/XoVR1NbXnrG1Venc4op9ZM（9 题，用户「全部按推荐」；对标 BTT 的普通鼠标触发器、Mac Mouse Fix 的「设了就整颗接管」
 （MMF License 要求衍生作品带上它的收费系统：代码一行不看不抄）；Raycast、Alfred 只认键盘，Keyboard Maestro 的 USB 设备键拦不住原来的动作）。
@@ -2527,7 +2527,7 @@ https://claude.ai/artifact/XoVR1NbXnrG1Venc4op9ZM（9 题，用户「全部按�
   英文至少 4 个字母、中文至少 2 个字）时，本地结果后面、兜底前面一行，↩ 打开 设置 › 通用 › 功能、滚到那张卡、描一圈强调色两秒
   （`SettingsNavigation.focusedPlugin`）——不直接添加，先看清要什么授权。这是「关着的功能入口全藏」（mac-native §1）的唯一例外。
 - **保持唤醒**（#3，B1–B4；照 2026-11-08 那份的 A2）：`KeepAwake/`，设置页 `Settings/KeepAwakeTab.swift`，家族色靛紫
-  （`Style.Family.keepAwake`），图标 `kitty.keep.awake`（咖啡杯，`icons/feature/`，mac 已生成；Windows 那份在 windows 分支上跑）。
+  （`Style.Family.keepAwake`），图标 `lm.keep.awake`（咖啡杯，`icons/feature/`，mac 已生成；Windows 那份在 windows 分支上跑）。
   - 手动开一段：无限期 / 30 分钟 / 1 / 2 / 5 小时 / 到某一刻；默认屏幕也不熄（`Prefs.keepAwakeDisplay`，能改成只防系统睡眠）。
     做法同状态屏的「电源」：`ProcessInfo.beginActivity`（`StatusScreen.activityOptions`），不起 caffeinate、不要授权，退出时系统收回；
     不跨重启。到点、醒来、改系统时间、换时区、偏好变了重新算（一个等到「下一次要变」的 Task，没开时什么都不跑）。
@@ -2561,14 +2561,14 @@ https://claude.ai/artifact/XoVR1NbXnrG1Venc4op9ZM（9 题，用户「全部按�
     欢迎引导第一屏下面一组紧凑三列列插件、默认不勾（P5）；同步那一节、刘海岛页、提醒进状态屏的「功能关着」改说「插件没添加」（P7）。
   - Windows 这次不动（P8）。单测：FeatureTests（转过来的默认添加着、新装全没添加、功能剩五个）、SettingsListTests、HomeTests、
     ShortcutsTests、IslandActivityTests.extrasFollowPlugin、KeepAwakeTests.pluginOffers；待手测 HANDTEST「七样改插件」。
-- **#14 平滑滚动**排在后面另发（C1 C2）：第一版只做鼠标平滑 + 鼠标单独反向 + 按 App 停用 + 修饰键；拦截放在 Kitty 里单独一条线程
+- **#14 平滑滚动**排在后面另发（C1 C2）：第一版只做鼠标平滑 + 鼠标单独反向 + 按 App 停用 + 修饰键；拦截放在 Lm 里单独一条线程
   （要改 mac-native §3、mac-overlay-panel §11 两条红线），先做探针。Mos 是 CC BY-NC 4.0，不拷代码。2026-11-17 开做，见下一节。
 
 ### 平滑滚动（插件，issue #14，2026-11-17）
 
-- 来历：issue #14「希望把 Mos 也加进来」；插件化拍板页（上一节）C1「做，第一版三样」、C2「Kitty 里单独一条线程」，用户 2026-11-12
+- 来历：issue #14「希望把 Mos 也加进来」；插件化拍板页（上一节）C1「做，第一版三样」、C2「Lm 里单独一条线程」，用户 2026-11-12
   「全部按推荐」。11-13 在 `plugins-wip` 上起了个头没提交（只拷出来用，那个工作树没动）；2026-11-17 从 origin/macos `09e5eced`
-  另开分支 `smooth-scroll-wip`（检出 `kitty-tools-macos-smoothscroll`）接着做。对标 Mos 的行为（CC BY-NC 4.0，**不拷代码**），
+  另开分支 `smooth-scroll-wip`（检出 `lm-tools-macos-smoothscroll`）接着做。对标 Mos 的行为（CC BY-NC 4.0，**不拷代码**），
   做法是通用的「目标 + 指数逼近」。插件，默认不添加（A1）。
 - **只管鼠标滚轮**：不连续的滚轮事件（`scrollWheelEventIsContinuous` = 0）且没有滚动 / 惯性阶段的才接；触控板、妙控鼠标不平滑。
   **妙控鼠标只反向**（2026-11-18，用户装了 0.10.0 反馈「怎么设都不对、鼠标没反向」：用户接的是妙控鼠标，原来连续的一律放过，
@@ -2589,7 +2589,7 @@ https://claude.ai/artifact/XoVR1NbXnrG1Venc4op9ZM（9 题，用户「全部按�
   滑到一半按下 ⌘ 不会变成缩放。**平滑程度拉到 0 = 不平滑、只反向**（评审建议：单独反向鼠标是这类工具的主要用途之一，不另加开关）。
 - **滚轮缩放**（issue #37「开了平滑滚动后无法用滚轮放大缩小图片」，2026-11-19，报告里没说哪个 App、怎么缩放）：按着 ⌘ ⌃ ⌥
   的一格本来就原样放过（单测从真的 CGEvent 取修饰键锁住），这次补上**这一格把正在滑的那一段停掉**（`ScrollSmoothing.halts`：
-  原来剩下那截接着往下滚，和缩放搅在一起）；Kitty 自己的钉图是不按修饰键、滚轮直接缩放的，平滑后收到的是没有手势阶段的
+  原来剩下那截接着往下滚，和缩放搅在一起）；Lm 自己的钉图是不按修饰键、滚轮直接缩放的，平滑后收到的是没有手势阶段的
   像素增量（一行 40 点），原来按触控板算、一格放大约 50%，改成按一行 8 点折回来（`PinPanel.zoomDelta`，同不开插件的约 8%）。
   **别的 App 里不按修饰键、滚轮直接缩放的看图**（聊天软件的看图窗口、网页看图层这类）在事件这一层认不出来：平滑把一格换成一串
   触控板式的像素增量，它们有的当成两指拖动、有的按 `deltaY` 取整成 0，所以不缩放——没加自带名单（拍板要求不靠名单），也没用
@@ -2630,7 +2630,7 @@ https://claude.ai/artifact/XoVR1NbXnrG1Venc4op9ZM（9 题，用户「全部按�
   `NSEvent.isDirectionInvertedFromDevice`，反向开关反过的再翻一次）：按物理方向算的地方（截图框选里滚轮换层）不会反。
 - **停用的 App**：按前台 App 认（光标下的后台窗口不另认，ponytail）。用户的名单（默认空）+ 自带的虚拟机 / 远程桌面（一格会变成
   几十个小滚动传过去，`ScrollSmoothing.builtInExcluded`，不在名单里显示）+ App 自己写了游戏分类的（`LSApplicationCategoryType`
-  …games）。**Kitty 自己的启动台、截图框选当 key 时也不平滑**（评审发现：启动台一格一页、框选一格换一层要的是一格一格；这两块
+  …games）。**Lm 自己的启动台、截图框选当 key 时也不平滑**（评审发现：启动台一格一页、框选一格换一层要的是一格一格；这两块
   面板不激活本 App，前台还是别的 App），`SmoothScroll.pausesSmoothing`。
   **停用 = 不平滑、反向照旧**（issue #89「鼠标反向失效」，0.10.6 / macOS 15.8.3 报的，2026-12-10：远程桌面 App 里反向不起作用，
   App 自己的设置页、连上的 Windows 里都是；开着它时在 macOS 里也偶尔失效几秒后恢复）。根因：停用原来是整个不管（`decide` 一进来
@@ -2638,18 +2638,18 @@ https://claude.ai/artifact/XoVR1NbXnrG1Venc4op9ZM（9 题，用户「全部按�
   在前台、指针在它后面别的窗口上拨也不反（报告里「偶尔失效几秒」最可能是这个，切过去就好了）。自带名单本来只为平滑（一格变成
   几十个小滚动传过去），反向是这只鼠标的方向、一格还是一格，哪个 App 里都该一样。改成停用和按着 ⌥、投给程序坞（#72）走同一条：
   不平滑、照开关就地反（`decide` 里 `excluded` 并进那一行；妙控鼠标同样照反）。屏幕边上的滚轮（#71）在停用的 App 里照旧不换成
-  调一档。Kitty 自己的启动台、截图框选（`pausesSmoothing`）也走这条：截图框选换层按物理方向算（字段 137 跟着翻），不变；启动台
+  调一档。Lm 自己的启动台、截图框选（`pausesSmoothing`）也走这条：截图框选换层按物理方向算（字段 137 跟着翻），不变；启动台
   按 `scrollingDeltaY` 翻页，开着反向时翻页方向跟着反（同 #72 的系统启动台），照样一格一页。设置页「方向」
   「在这些 App 里停用」的 ⓘ、选 App 面板的说明、插件介绍第三条跟着改。报告人没说是哪个远程桌面 App：自带名单里没有的（国内的
   几个）只有他自己加进名单时才是这个原因；App 按字段 137 自己换回物理方向再发给远端的话，远端那边看不到反向，要他装上新版看
   （HANDTEST「停用的 App 里照样反向」）。单测 `excludedAppsStillReverse`。没做：停用改按这一格的目标进程认（注解的那一点上读得到，
   #72 已经在用；要在主线程维护进程 → bundle id / 分类的表），反向不跟着停用走以后只剩平滑受前台影响。
 - **一格一页的系统界面**（issue #72「开启鼠标平滑后，启动台翻页需要滑动多下才能切屏」，0.10.6 / macOS 15.8.3 报的，2026-12-07；
-  插件列表里没有 Kitty 的启动台，15 上它也不出现，说的是系统启动台）：15 及以前的系统启动台是程序坞（`com.apple.dock`）画的。
+  插件列表里没有 Lm 的启动台，15 上它也不出现，说的是系统启动台）：15 及以前的系统启动台是程序坞（`com.apple.dock`）画的。
   根因：平滑把一格（不连续的滚轮，启动台照「一格一页」翻）换成一串连续的像素滚动（没有手势阶段），启动台把这种当成手指拖着页面走、
-  停下时按拖了多远多快决定翻不翻——Kitty 自己照 15 复刻的启动台就是这么写的（`LaunchpadModel.scroll`：precise 且没有阶段的
+  停下时按拖了多远多快决定翻不翻——Lm 自己照 15 复刻的启动台就是这么写的（`LaunchpadModel.scroll`：precise 且没有阶段的
   跟手、停 180 ms 后按页宽和速度定），一格平滑后只拖 40 点上下、越滑越慢，弹回去，连拨好几格攒够了才翻。系统启动台的内部看不到，
-  按它在 15 上的这个表现和 Kitty 复刻的同一套推断；2026-12-08 作者在 15.8.3（普通滚轮鼠标、系统启动台）上印证：
+  按它在 15 上的这个表现和 Lm 复刻的同一套推断；2026-12-08 作者在 15.8.3（普通滚轮鼠标、系统启动台）上印证：
   按住 ⌃ / ⌥ / ⌘ 拨（平滑原样放过那一格）就一格一页；把「启动台」加进「在这些 App 里停用」没用（停用名单按前台 App 认）。
   这一格投给的是不是程序坞（修法靠它认）要装上新版看（HANDTEST「系统启动台翻页」）。
   修法：投给程序坞的那一格不平滑、照样反向（`ScrollSmoothing.decide` 的 `paged`，同按着 ⌥ 的那一路）。按**这一格的目标进程**认
@@ -2682,7 +2682,7 @@ https://claude.ai/artifact/XoVR1NbXnrG1Venc4op9ZM（9 题，用户「全部按�
   待手测 HANDTEST「平滑滚动手测」1–21（要接真鼠标）。
 - 独立评审（第 1 批，没看过思路的 agent，9 条 + 7 条建议）：修了就地反向反了两遍（写行数时系统重算另外两个，只建事件的小程序
   实测）、启动台一格一页被平滑弄坏、帧丢了字段 137、端口失效卡在「在跑」、⇧ 跟哪个反向、NonCoalesced 位、探针会漏到窗口 / 吞另一个
-  Kitty 的帧、测试里的 `SmoothScroll` 带着真监听、滑块没用强调色、页脚说满了；建议里采纳了「平滑程度 0 = 只反向」「触控板一碰就停」
+  Lm 的帧、测试里的 `SmoothScroll` 带着真监听、滑块没用强调色、页脚说满了；建议里采纳了「平滑程度 0 = 只反向」「触控板一碰就停」
   「授权后自动接上」。没采纳：按光标下的 App 认停用（`eventTargetUnixProcessID` 在会话层有没有值没把握，要实测）、点击不经过这条线程。
 - ponytail / 没做的：出帧没跟屏幕刷新对齐（手测看出顿挫再换成挂在滚动线程 run loop 上的 `CADisplayLink`）；按住哪个键临时不平滑
   不能改（固定 ⌥）；没有「只反向、不平滑」的开关；按键映射、罗技专有按键、模拟触控板手势（C1 不做）；停用按前台 App 认。
@@ -2735,13 +2735,13 @@ https://claude.ai/artifact/XoVR1NbXnrG1Venc4op9ZM（9 题，用户「全部按�
   才说（睡着的那段不算：按开机后醒着的时间算，`systemUptime` 睡眠时不走）；一段停着里同一种只说一次（别的那几种合起来算一种）。说过的同时主界面底栏
   「设置」前面一个橙色小圆点（直接读 `NoteSyncer.needsAttention`，主界面开着时也跟着变），好好走完一轮、停在等确认、停止同步就收掉。
   刹车照旧自己上岛。
-- **设置**：「同步」没开时「连接服务器…」+「选择文件夹…」，表单 `Settings/SyncServerForm.swift`（地址、文件夹（默认「Kitty Tools
+- **设置**：「同步」没开时「连接服务器…」+「选择文件夹…」，表单 `Settings/SyncServerForm.swift`（地址、文件夹（默认「Lm Tools
   同步」，服务器上没有就建）、用户名、密码，「测试连接」写一个点开头的小文件再删）；有别的电脑在用先问合不合在一起（同选文件夹）。
   开着时那一行是服务器图标 + 文件夹名（悬停看网址和用户名），状态行另说还有几个没拿下来 / 没传上去，请求太多时「HH:mm 后接着同步」。
   这一节的「Mac」改成「电脑」（Windows 版也指同一个文件夹）。0.9.0 的第三个「新」（点过「连接服务器…」算看过）。
 - **测试**：`WebDAVTests`（地址拼法、multistatus 几种写法、HTTP 日期、状态码）、`NoteSyncServerTests`（FakeDAV：URLProtocol 拦请求、
   临时文件夹当服务器真读真写：来回传、和同步文件夹混用、图片、永久删除、没变不 GET、请求数分几轮、退避、断网、密码不对、不往放着
-  东西的文件夹里撒、测试连接、停止同步清干净）；真服务器 `TEST_RUNNER_KITTY_WEBDAV="地址|用户名|密码"` 跑 `liveServer()`。
+  东西的文件夹里撒、测试连接、停止同步清干净）；真服务器 `TEST_RUNNER_LM_WEBDAV="地址|用户名|密码"` 跑 `liveServer()`。
   2026-11-13 本机 Apache 2.4 的 mod_dav（`/usr/sbin/httpd` + 临时配置，`htpasswd` 建账号）过了，访问日志核对过：只 GET 对方变了的、
   空闲一轮两台各 7 个 PROPFIND、图片 PUT 临时名再 MOVE、标记第二次 PUT 回 412。坚果云、群晖、Nextcloud 没实测，待手测 HANDTEST
   「WebDAV 同步」。
@@ -2867,7 +2867,7 @@ https://claude.ai/artifact/XoVR1NbXnrG1Venc4op9ZM（9 题，用户「全部按�
 ### 截图提示、放大镜开关和钉图选字（2026-11-17）
 - 用户转来三条：框选时的快捷键提示能关、放大镜旁的色值能关、钉图上能像 QQ / PixPin 那样直接拖选文字。拍板页
   https://claude.ai/artifact/67856ZhHfWmLgz2hfmanfs （D0 A1–A2 B1–B3 C1–C5），同日用户「全部按推荐」。调研、探针和实测数在
-  `macos/build/research/pin-text-2026-11-17/`（README）。在 `i18n-wip` 尖上切的 `shot-pin-wip`（工作树 kitty-tools-macos-shotpin）分三批做；
+  `macos/build/research/pin-text-2026-11-17/`（README）。在 `i18n-wip` 尖上切的 `shot-pin-wip`（工作树 lm-tools-macos-shotpin）分三批做；
   同日用户「放到 0.10.0 里面去」：变基到当时的 i18n-wip 尖、补 0.10.0 更新日志（两条），快进进 i18n-wip（没推）。
 - 第 1 批（两个开关）：设置 › 截图「工具栏位置」那一节最前面加 **「框选时显示操作提示」**（`Prefs.screenshotShowsHint`，默认开）和
   **「框选时的放大镜」**（`Prefs.screenshotLoupe` / `Prefs.Loupe`：放大镜和色值（默认）/ 只显示放大镜 / 不显示），都注册默认值、跟设置导出走；
@@ -2923,7 +2923,7 @@ https://claude.ai/artifact/XoVR1NbXnrG1Venc4op9ZM（9 题，用户「全部按�
 - 来历：issue #59 提到触控板手势（作者 Jiao77 的 Trackpad Edges：边缘滑动、角落、多指轻点 / 长按 / 双击）。拍板页
   https://claude.ai/artifact/YZGddAG3tNeKwEHBQwaLhg ，用户「全部按推荐」，这里只记手势插件这一块；三批：第 1 批触控板触点挪到
   `Shell/Touchpad`、几个识别器共用一路（58f0949c），第 2 批插件本身，第 3 批手测。
-- 范围：三指 / 四指 / 五指 × 轻点 / 双击 / 长按九种，加上四个角 × 轻点 / 双击八种（下面「角落」），各绑一个 Kitty 的动作；
+- 范围：三指 / 四指 / 五指 × 轻点 / 双击 / 长按九种，加上四个角 × 轻点 / 双击八种（下面「角落」），各绑一个 Lm 的动作；
   2026-11-30 起另有四条边的滑动（下面「边缘滑动」）和他的那几样目标、只在某个 App 里做（下面「E3」）。不做：角落的长按、
   角落拦物理点按（角落照旧让给系统的点按）、按 App 各绑各的（一种手势只能限定一个 App，同他的）、网址协议。
 - B1 阈值照 Trackpad Edges：轻点 = 第一根手指落下后 0.34 s 内全抬起来；双击 = 同样手指数的第二下在 0.29 s 内；长按 = 按着 0.55 s；
@@ -2979,7 +2979,7 @@ https://claude.ai/artifact/XoVR1NbXnrG1Venc4op9ZM（9 题，用户「全部按�
   改成单指时换了一根手指就算前一下抬起来了（`FingerGesture.update` 开头），上游 Trackpad Edges 也有这个问题。
 - **E3：他的那几样目标和只在某个 App 里**（2026-11-30，用户「按照提供的 App 来，他有的功能都放进来」，照他的 `PressEffect` /
   `PressBinding` / `AppScope`）：
-  - 弹出菜单里 Kitty 的动作后面一节「系统」：「发送快捷键」（他的 shortcut；选了以后菜单左边一个录制框——`HotKeyRecorder` 的
+  - 弹出菜单里 Lm 的动作后面一节「系统」：「发送快捷键」（他的 shortcut；选了以后菜单左边一个录制框——`HotKeyRecorder` 的
     `KeyTarget.gesture`，录什么键都行、不注册、不查重，录的时候全局热键照样停着；偏好写 `keys:<键码>.<Carbon 修饰键位>`，没录的是
     `keys:`，没录时不听不做）、静音 / 取消静音（媒体键 7，刘海岛插件开着「音量和亮度」时 MediaKeys 接住）、系统截图：选区 / 整个
     屏幕、截图和录屏选项（发 ⇧⌘4 / ⇧⌘3 / ⇧⌘5）、切换全屏（⌃⌘F）、调度中心（他发 ⌃↑；我们打开 /System/Applications/Mission
@@ -3077,7 +3077,7 @@ https://claude.ai/artifact/XoVR1NbXnrG1Venc4op9ZM（9 题，用户「全部按�
 - 本机实测（macOS 27，只读）：AX 读整个菜单栏之后 4–40 ms、第一次最多 0.3 s（Chrome）；访达 117、Xcode 221、VS Code 107 条，
   Electron / Tauri 的菜单照样读得到，9 个 App 1,000 多条全还原成符号。`AXMenuItemCmdModifiers` 的 16 是 🌐（头文件没有）；
   键先看字形、再看字符（U+F700 起是功能键私用区）、再看键码；`AXEnabled` 和标题是上次打开菜单时的、不可信。
-- 拍板（全部按推荐）：插件「App 快捷键」默认不添加，家族色键盘橙、自画图标 `kitty.app.shortcuts`；单独按住 ⌘ 1 秒（0.6 / 1 / 2 秒，
+- 拍板（全部按推荐）：插件「App 快捷键」默认不添加，家族色键盘橙、自画图标 `lm.app.shortcuts`；单独按住 ⌘ 1 秒（0.6 / 1 / 2 秒，
   `Prefs.appShortcutsDelay`；`appShortcutsHold` 能关）；按着时按了键、鼠标、滚轮、别的修饰键就作废（⌘Tab、⌘ 拖动、⌘C 都不弹，
   和连按两下 ⌘ 不重叠）；Panel 皮肤、对齐速查表的卡片和键帽（`mac-whisker/app-shortcuts.md`）、一个顶层菜单一张卡、几列排、
   放不下竖着滚；苹果菜单不列、灰着的不画灰；松开就收，按着时按组合照常给 App；读不到 / 没有 / 没响应各一句；每次现读不缓存、
@@ -3106,7 +3106,7 @@ https://claude.ai/artifact/XoVR1NbXnrG1Venc4op9ZM（9 题，用户「全部按�
 - 第五轮体检（2026-11-18，第 3 批）P1：按住的那一刻起挂一个全局监听（按键、鼠标键、滚轮、指针挪出 30 点，`watchBreaks`），
   一有动静就作废这一次、取消在读的菜单（原来只在 0.3 秒、到点、读完这几个时刻查 `quiet`，按着 ⌘ 按 ⌘C、挪鼠标时前台 App
   照样把整个菜单答完）；H3②：留住时按组合找那一项改用 `firstNonNil`（红线不许 `lazy.compactMap(f).first`）。
-- 验证：单测 `AppShortcutsTests`（还原快捷键、标题、状态机、分组、排版、时长；`TEST_RUNNER_KITTY_LIVE_MENU=1` 实读访达）；
+- 验证：单测 `AppShortcutsTests`（还原快捷键、标题、状态机、分组、排版、时长；`TEST_RUNNER_LM_LIVE_MENU=1` 实读访达）；
   截图自检 `SnapshotProbeTests/appShortcuts()`（图以 app-shortcuts- 开头）。真机手感：HANDTEST「App 快捷键手测」，**都还没走**。
 - 2026-11-20 改版（用户嫌面板不够惊艳、截图里叠字）：调研 10 家（原版、KeyClu、Keysi、KeyCue、iPad 三代、Raycast 搜菜单项、系统菜单、
   VS Code / IntelliJ 速查卡），拍板页 https://claude.ai/artifact/4wNyemdCHoRjJFrUZ1pTNj （材料在 `macos/build/research/app-shortcuts-panel-2026-11-20/`），
@@ -3140,10 +3140,10 @@ https://claude.ai/artifact/XoVR1NbXnrG1Venc4op9ZM（9 题，用户「全部按�
   一个键都看不到；微信输入法、系统拼音的中文模式下 ; 直接上屏成「；」、字母进组字，照常删再填结果也对；组字状态
   `AXTextInputMarkedRange` 在系统文本框、网页输入框上读得到，候选窗微信输入法在它自己的进程、系统拼音的在被打字的 App 自己的进程
   （层级 20）。用户自己用微信输入法：「中文输入法就不展开」对他等于不能用。没测：Chrome、VS Code、终端、微信这些别的 App。
-- 拍板（全部按推荐，Q1 后来改了，见下）：插件「片段展开」放「键盘与鼠标」组，默认不添加、添加状态不同步，家族色剪贴板，自画图标 `kitty.snippet.expand`；
+- 拍板（全部按推荐，Q1 后来改了，见下）：插件「片段展开」放「键盘与鼠标」组，默认不添加、添加状态不同步，家族色剪贴板，自画图标 `lm.snippet.expand`；
   关键词是片段上单独一个字段（不拿名称当），可见 ASCII 2–32 个字、大小写严格、不强制前缀（全是字母的提示建议 ; 开头）；
   打完最后一个字立刻展开、只在词首、取最长；删关键词 + 粘贴，剪贴板借用时带 transient、300 ms 后没被动过才放回；正在组字不展开；
-  自己一张「不展开」名单（默认同剪贴板「不记录」的密码管理器和钥匙串访问、「密码」）；Kitty 自己的窗口只在便签正文里展开（就地换，
+  自己一张「不展开」名单（默认同剪贴板「不记录」的密码管理器和钥匙串访问、「密码」）；Lm 自己的窗口只在便签正文里展开（就地换，
   不借剪贴板）；占位符沿用整套，带 {input} 的删掉关键词后交给剪贴板面板问；不另做撤回；只要辅助功能（先建只听的拦截，建不起来换
   不吞键的）；重名不让存、撞前缀只提醒；导出、备份、同步都带关键词；剪贴板面板 {cursor} 的 ← 顺手改成等 50 ms；Windows 等 mac 手测后跟。
 - **11-24 改成剪贴板的一项**（用户装上 0.10.3 测试包后：「片段展开我觉得没必要做成插件吧，直接在剪切板历史里面加上不就行了吗」）：
@@ -3170,7 +3170,7 @@ https://claude.ai/artifact/XoVR1NbXnrG1Venc4op9ZM（9 题，用户「全部按�
 
 ### 片段开关（2026-12-05，下一版）
 
-- 外部反馈（用户转述）：拿 Kitty Tools 替代那类效率工具，关了剪贴板片段也用不了了，问能不能两个功能单独开关。现状：片段是剪贴板库里打了
+- 外部反馈（用户转述）：拿 Lm Tools 替代那类效率工具，关了剪贴板片段也用不了了，问能不能两个功能单独开关。现状：片段是剪贴板库里打了
   片段标记的条目，入口（剪贴板面板的片段范围、⌘N、⌘K「关键词…」）、展开（`SnippetExpander.isOn` 要剪贴板开着）、设置那两节
   （`gated(by: .clipboard)`）、同步（片段与收藏那部分跟剪贴板）全挂在 `Feature.clipboard` 上。对标：Alfred 功能里 Clipboard History 和
   Snippets 是两页（剪贴板历史默认关，片段有自己的查看器快捷键和 `snip` 关键词，`{clipboard:1}` 起要开着剪贴板历史）；Raycast 的 Snippets
@@ -3180,7 +3180,7 @@ https://claude.ai/artifact/XoVR1NbXnrG1Venc4op9ZM（9 题，用户「全部按�
   不迁移；版本——推荐的 0.10.5 那时已经发了，进下一版）。
 - 第 1 批（功能开关和设置页）：`Feature.snippets`（第六个核心功能，紧跟剪贴板；默认开，新装 `seedNewInstall` 明写成开，升级上来没存过
   = 开）、设置侧栏「文字与搜索」组里剪贴板下面一页「片段」（`Settings/SnippetsTab.swift`：「启用片段」；「关键词」一组 =
-  `SnippetExpandSection`，「新建片段…」不再跟着展开开关藏；「高级…」= `SnippetExcludedSection`；图标 `kitty.snippets` 拿回 11-22 画的
+  `SnippetExpandSection`，「新建片段…」不再跟着展开开关藏；「高级…」= `SnippetExcludedSection`；图标 `lm.snippets` 拿回 11-22 画的
   那张，英文页名 Snippets 用显式 key——「片段」这个 key 别处是单数）。偏好键照旧 `clipboardSnippet…`；设置搜索那两行挪到 .snippets
   （`SettingsItem.snippetsExpand` / `snippetsExcluded`）。展开只看片段（`SnippetExpander.isOn`）；同步的片段与收藏那部分剪贴板、片段
   **任一**开着就合（`AppDelegate.syncFeatures` 一部分可以跟几个功能；这一类是一份记录，只交片段的话别的电脑会当成收藏被取消），
@@ -3289,7 +3289,7 @@ https://claude.ai/artifact/XoVR1NbXnrG1Venc4op9ZM（9 题，用户「全部按�
 - 验证：单测 `WindowShotTests.measuresCornerRadius`、`SelectionInteractionTests.windowFrameFollowsOutputShape` /
   `cornerRadiusSettingRoundsFrameAndImage`、`SettingsArchiveTests.dropsInvalidPreferences`；截图自检
   `SnapshotProbeTests/windowCorners()`（corner-*，几秒，含拷贝出去的那张）；本机量圆角
-  `TEST_RUNNER_KITTY_LIVE_WINDOW_RADIUS=1 … -only-testing:'KittyToolsTests/WindowRadiusProbeTests/measure()'`。
+  `TEST_RUNNER_LM_LIVE_WINDOW_RADIUS=1 … -only-testing:'LmToolsTests/WindowRadiusProbeTests/measure()'`。
   真机：HANDTEST「截图圆角」1–10。
 - 2026-11-27 产品体检 A6：「截图圆角」的默认值改成 0（直角，全 App 一套、不再分系统版本）——系统 ⌘⇧4 截区域也是直角，圆角会切掉
   表格、文档四角的字和标注，粘进不认透明的程序四角变黑 / 白。改的是注册的默认值（不是新装才写）：动过滑块的存着值、不变，没动过的
@@ -3376,7 +3376,7 @@ https://claude.ai/artifact/XoVR1NbXnrG1Venc4op9ZM（9 题，用户「全部按�
   （`settlePrimary`）、不出「替换原文」（`primaryExplains`）；卡片的喇叭只读第一行译文（`Speaker.speechText(explanation:)`，只有标题的行跳过）。设置的服务详情页
   （大模型服务）加「浮窗里的回答」一组：「讲解外文句子」开关、「附加要求」整行宽的多行框。导入：`SettingsArchive` 读文件时收拾这两项、
   `mergeServices` 在文件里没有附加要求时留本机的。单测 `SentenceExplainTests`；截图 `translate-explain`、`settings-translate-detail-explain`；
-  联网 `liveZhipuExplain`（KITTY_LIVE_TRANSLATE，两档免费模型 × 6 句）。手测 HANDTEST「句子讲解与附加要求」。
+  联网 `liveZhipuExplain`（LM_LIVE_TRANSLATE，两档免费模型 × 6 句）。手测 HANDTEST「句子讲解与附加要求」。
 - 0.10.1 的更新日志要写（中英）：句子讲解、附加要求、朗读速度三条；`WhatsNew` 可以挂详情页那一组和朗读速度那一行。
 
 ### 设置焕新（2026-12-08 起，进 0.11）
@@ -3404,7 +3404,7 @@ https://claude.ai/artifact/45ELLHvkYFYdjZkdW3a5xx 。12-09 用户「全部按推
   别的推进行（功能、插件、应用别名、网页搜索、隐藏的 App、怎么写脚本、命令和别名、压缩时跳过、功能页的「快捷键 ›」）就地给。
   **A6** 探头猫：先做了三张整幅插图（不垫底、垫粉色圆底两版），用户在设置里看到后两版都不要（「像贴上去的」），12-09 在对比页
   https://claude.ai/artifact/8yXf7hwsiQza4EtdrkYbPU 选了「趴在框沿上」，并要它会动、「丝滑、主流的做法、看起来真实」。现在：`brand-icons.swift`
-  分层出 9 张 PDF（`KittyPeek{RimHead,RimPaws,EarLeft,EarRight,Head,Eyes,Pupils,Happy,Paws}`，同一块 664 × 498 画布叠起来对齐，框沿在 460；
+  分层出 9 张 PDF（`LmPeek{RimHead,RimPaws,EarLeft,EarRight,Head,Eyes,Pupils,Happy,Paws}`，同一块 664 × 498 画布叠起来对齐，框沿在 460；
   深色的亮边头和爪子分开，各跟各的组动；PDF 里的生成时刻和 /ID 每次不同，除此之外一样就不重写），`Settings/Illustration.swift` 的
   `PeekingCat` 把它们叠起来动：探头（预备动作 + 弹簧，爪子晚一拍、耳朵跟随）、眨眼（快闭慢睁、随机间隔、偶尔连眨 / 抖耳）、瞳孔跟指针
   （头慢半拍）、点一下（缩头弹回）、点头（引导打勾）；三条弹簧 `Style.Curve.catRise / catGrip / catLook`。只动图层变换，常驻只有眨眼的
@@ -3435,7 +3435,7 @@ https://claude.ai/artifact/45ELLHvkYFYdjZkdW3a5xx 。12-09 用户「全部按推
   20 次）、刘海岛的跳动条。还在转、留给第 5 批的清单让你勾：长截图开着时锁屏（每秒 5 次截屏比对还在跑；锁屏时要不要直接收掉是行为上的事）、
   提醒的屏幕边缘光圈和全屏提醒的表情锁屏后照转（CA，耗在渲染服务）、录音条红点呼吸、状态屏锁屏时的每秒计时（面板已收走，几乎不耗）、
   菜单栏图标藏着时的呼吸、剪贴板链接扫光和启动器脚本计时在收起的面板里（SwiftUI 会不会自己停没查清，最多 10 秒 / 跑脚本那会儿）。
-- 第 5 批（量卡顿、补缺）：**B5** `KittyToolsTests/HitchProbeTests.swift`——先拿屏外小程序试过 `xcrun xctrace record --template
+- 第 5 批（量卡顿、补缺）：**B5** `LmToolsTests/HitchProbeTests.swift`——先拿屏外小程序试过 `xcrun xctrace record --template
   'Animation Hitches' --instrument os_signpost --attach <pid>` 不用另外授权，导出的 `hitches`（本进程的每次卡顿：起点、时长）和
   `OSSignpostIntervals`（自己打的区间；重复的格式串在导出里是引用，段名取 `fmt`）时间都从录制开始算、能对齐；测试里依次演启动器出现 /
   连着打字 / 收起、翻译浮窗出现 / 收起、放大预览长出 / 缩回、钉图钉上 / 关掉、刘海岛长出 / 收起、设置换四页 + 推进子页，每段一个区间，
@@ -3579,7 +3579,7 @@ https://claude.ai/artifact/45ELLHvkYFYdjZkdW3a5xx 。12-09 用户「全部按推
 外部用户只说「UI 可以更美化一些，还有些卡顿」。先自己体检（-O 构建、面板真上屏量主线程，`sample` 拍原因；27 上屏上抓真玻璃的
 「透明」「着色」两档），拍板页 https://claude.ai/artifact/QVaU65sZ6qmawDLtsLwey8（P1–P8 卡顿、V1–V8 美化），用户「全部按推荐」，
 P8、V8 以后。材料（追问稿、实测报告、sample、对标、图标样稿）在 `build/research/polish-2026-11-23/`。在 polish-wip 上串行五批（图标挑定后另一批进包），
-一批一个提交；量测探针 `KittyToolsTests/PolishProbeTests.swift`（用法在文件头）前后各跑一遍、基线和改后交替两轮。
+一批一个提交；量测探针 `LmToolsTests/PolishProbeTests.swift`（用法在文件头）前后各跑一遍、基线和改后交替两轮。
 手测在 HANDTEST「美化与提速手测」1–56。更新日志等发版时写（没改版本号）。
 
 | 批 | 提交 | 条目 | 结果（M3 Air 60 Hz、-O、屏上） |
@@ -3601,7 +3601,7 @@ P8、V8 以后。材料（追问稿、实测报告、sample、对标、图标样
 
 ### GitCode 国内分发（2026-11-25）
 
-用户：国内打不开 GitHub，代码已经由 GitCode 镜像 https://gitcode.com/yyandbug/kitty-tools 自动同步，要让国内用户也能下载、App 内更新。
+用户：国内打不开 GitHub，代码已经由 GitCode 镜像 https://github.com/xiaoyi0523/Lm-Tools 自动同步，要让国内用户也能下载、App 内更新。
 拍板页 https://claude.ai/artifact/FHmjtbwYMqFtW6dpoj5Whh（A–E），用户「按照推荐的来」。
 
 查到的（别重查；接口文档 https://atomgit-api-doc.atomgit.com/ 的 14.release，帮助中心的「发行版」「仓库镜像」）：
@@ -3621,7 +3621,7 @@ P8、V8 以后。材料（追问稿、实测报告、sample、对标、图标样
 - **B1 mac 更新**：同时读 GitHub 和 GitCode 的清单，先回来、过了校验的为准；下载从那个站下，网络原因没成换另一个站；「打开发布页」跟着它。
   清单里的地址只认 https、本仓库在两个站上的路径（防清单把发布页指到别处）。
 - **W1 Windows**：清单用 ECDSA P-256 签名（私钥只在用户的钥匙串），App 写死公钥，GitCode 那份签名对得上才认。
-- **C1**：中文 README、官网中文下载页加「国内下载（GitCode）」。**D1**：令牌用户自己建、自己存进钥匙串（`kitty-tools-gitcode`），脚本只读。
+- **C1**：中文 README、官网中文下载页加「国内下载（GitCode）」。**D1**：令牌用户自己建、自己存进钥匙串（`lm-tools-gitcode`），脚本只读。
 - **E1**：动画表情包也搬过去，App 按 B1 记下的站先取。
 
 | 批 | 提交 | 内容 |
@@ -3669,7 +3669,7 @@ P8、V8 以后。材料（追问稿、实测报告、sample、对标、图标样
 
 录音、录屏和任意音视频文件转成文字。拍板页 https://claude.ai/artifact/7itoN6UcazacuMNuFNWify（23 项，2026-12-03「全部按推荐」；页面源文件在共享笔记
 local_da51f8b6…/transcribe-2026-12-03/decisions.html），三轮实测在 `macos/build/research/stt/`（10-03 旧接口合成音、10-29 真人录音 + 新接口、
-12-03 长录音 / 视频 / 格式 / 边录边转 / 人声分离 / 声纹，v2/README.md 有全部数字和重跑步骤）。工作树 `kitty-tools-macos-transcribe`（分支 `transcribe-wip`，从本地 macos a9220575）。
+12-03 长录音 / 视频 / 格式 / 边录边转 / 人声分离 / 声纹，v2/README.md 有全部数字和重跑步骤）。工作树 `lm-tools-macos-transcribe`（分支 `transcribe-wip`，从本地 macos a9220575）。
 
 - **拍板要点**：本机识别，macOS 26 起的 SpeechAnalyzer + SpeechTranscriber（T1），只在 macOS 26 起、Apple 芯片上有，Intel / Rosetta 不提供（T2）；
   语言默认翻译的第一语言，转出来像另一种装好的语言时提示「听起来是英文」一键重转（T3）；没装的模型先问再下（R2）；本 App 录的录音 / 录屏 +
@@ -3683,16 +3683,16 @@ local_da51f8b6…/transcribe-2026-12-03/decisions.html），三轮实测在 `mac
   第二期 8 分说话人。
 - **第 1 批（内核）**：`Transcribe/Transcript.swift`、`TranscriptFiles.swift`、`Transcriber.swift`（§4 表）。识别读文件交给 AVAudioFile（读第一条音轨，
   视频也行）；换音轨 / 混在一起先用系统导出另存临时 m4a；分析器 `priority: .utility`、`modelRetention: .whileInUse`；取消让分析器立刻收工。
-  文字稿 .md 第一行 `<!-- kitty-transcript v1 locale=… duration=… created=… -->`，总结夹在 `<!-- kitty-summary -->` 里，段落行 `**[m:ss]** 文字`；
+  文字稿 .md 第一行 `<!-- lm-transcript v1 locale=… duration=… created=… -->`，总结夹在 `<!-- lm-summary -->` 里，段落行 `**[m:ss]** 文字`；
   读回来只认标记和时间行（标题、小节名会翻译，不拿来认）。字幕照 Netflix 规范：一条 ≤ 7 秒、中文两行各 16 字 / 英文 42 字符，句末断、
   逗号处攒够四分之一断、停顿 0.6 秒断，按系统分词的边界不切开词，中文末尾去掉逗号句号；重新打开的 .md 没有逐字时间，按字数均分（ponytail）。
-  单测 `TranscriptTests`；按需实录自检 `TranscribeLiveTests`（`TEST_RUNNER_KITTY_LIVE_TRANSCRIBE=<文件绝对路径>`）。
+  单测 `TranscriptTests`；按需实录自检 `TranscribeLiveTests`（`TEST_RUNNER_LM_LIVE_TRANSCRIBE=<文件绝对路径>`）。
 - **第 2–3 批（窗口、入口，c669a4a0）**：`Feature.transcribe`（插件，默认不添加，`isAvailable` = `Transcriber.isAvailable`），全局动作「转文字…」
-  （加在 `HotKeyAction` 末尾、默认不设键）。`TranscribeCenter`：旁边有 Kitty 写的 .md 直接打开；多选不开窗口、排队转完岛上一起说、「取消」停整批；
+  （加在 `HotKeyAction` 末尾、默认不设键）。`TranscribeCenter`：旁边有 Lm 写的 .md 直接打开；多选不开窗口、排队转完岛上一起说、「取消」停整批；
   模型没装在窗口里问再下（批量里碰到的开那一个的窗口）；重新转被取消留着上次的。窗口：播放条（AVPlayer，音视频都只放声音）、点时间跳播、
   播到哪段亮哪段、⌘F 查找（空格在查找框里让给打字：快捷键挂在隐藏按钮上、`searchFocused` 时禁用）、导出、换语言 / 音轨重转、拖文件进来、
   几扇窗口错开。入口：录音卡 / 视频卡 / 晾衣绳、截图历史详情和右键、访达右键（访达扩展另读插件开关，选中的都是音视频才出）、启动器；
-  录音 / 录屏移到废纸篓时旁边 Kitty 写的 .md 一起移走（`TranscriptFiles.trashSidecar`，只认标记里文件名对得上的）。
+  录音 / 录屏移到废纸篓时旁边 Lm 写的 .md 一起移走（`TranscriptFiles.trashSidecar`，只认标记里文件名对得上的）。
 - **第 4 批（纠错、总结、词表，77fa49fa）**：`TranscriptAI`；`Zhipu.chat` / `AIService.chat` 从翻译的 `stream` 里抽出来共用（翻译行为不变）。
   纠错：一段一行、行首 `[编号]`，按 `LongText.budget` 分组，回来的按编号对回去；删的、加的字各不超过四成才收（改写、合并段不要）；改过的字
   画品牌色线（只补的标点不画：实测 glm-4-flash 几乎每段补逗号），悬停看原来的，横幅「撤回」/ ✕ 收下。总结：一问一答的示例定格式
@@ -3706,7 +3706,7 @@ local_da51f8b6…/transcribe-2026-12-03/decisions.html），三轮实测在 `mac
   麦克风录到的回声（和对方那句时间挨着、字七成一样）去掉。字幕窗：被录的屏底部的深色 HUD（录制 HUD 同皮肤），不进录像，✕ 只收窗。录完
   存 .md（**[0:12] 我** 正文）；退出、马上点「转文字」都等它存好。边录边改（A1，`Prefs.transcribeLiveCorrect`，默认关，打开时弹框说明、设置导入
   会打开它时列进隐私提醒）：每句定稿连前两句交给纠错的大模型，只认这一句，出错岛上说一声、这次不再发，录完最多再等 15 s。纠错前的字存进
-  .md（每段后一行 `<!-- kitty-original … -->`），第 4 批的纠错重开也还标得出来、能撤回。
+  .md（每段后一行 `<!-- lm-original … -->`），第 4 批的纠错重开也还标得出来、能撤回。
   ponytail（写在代码里）：录屏管线样本的时刻按主机时钟算，没在真机核对；暂停过的几段没拼成一个文件时文字稿按全程写在第一个旁边；
   两路切句不一样时回声对不上。
 - **第 6 批（翻译文字稿）**：工具栏「翻译」：译成第一语言（文字稿本来就是第一语言就译成第二语言），同纠错的分组和编号，每段下面对照；
@@ -3827,7 +3827,7 @@ local_da51f8b6…/transcribe-2026-12-03/decisions.html），三轮实测在 `mac
   选好了走转 GIF / 压缩那一条（`VideoJob.trim(CMTimeRange)`：进度岛带「取消」、结果岛、同一段同时只做一件）：`VideoExport.trim`
   用「原样拷贝」预设（`AVAssetExportPresetPassthrough` + `timeRange`，不重新编码、只拷数据（几百 MB 的要多久没量过），画质编码音轨同原片；
   起点不在关键帧上时文件里从前一个关键帧存起、靠编辑表从起点开始放，系统的做法），容器照原扩展名；**先写隐藏的临时名
-  「.Kitty 修剪中 <UUID>.mp4」、做完再改名**、临时路径记在 `Prefs.compressingFiles`、中途退出的下次启动删——和压缩共用一份
+  「.Lm 修剪中 <UUID>.mp4」、做完再改名**、临时路径记在 `Prefs.compressingFiles`、中途退出的下次启动删——和压缩共用一份
   `VideoExport.export`（压缩那条路一字不改地挪进去）。存在**原文件旁边**「<原名> 修剪版.mp4」（`trimmedTarget`；后缀 `trimmedSuffix`
   **不翻**，同「 压缩版」，`LocalizationTests.notTranslated`），重名加序号、moveItem 不覆盖；修剪版再剪不叠后缀（「… 修剪版 2.mp4」），
   压缩版剪出来的还带「 压缩版」（照旧不再给「压缩」）。原文件不动。结果岛「已修剪」+「0:42 → 0:15」+「在访达中显示」「打开」，
@@ -3904,7 +3904,7 @@ local_da51f8b6…/transcribe-2026-12-03/decisions.html），三轮实测在 `mac
   - 边录边转：同一个会话另挂一个 `AVCaptureAudioDataOutput`（只在要边录边转时；`audioSettings` 要 Float32 交错的 PCM，`LiveAudio.chunk`
     只认它），样本交给 `LiveHooks.listen`（同录屏管线），**少开一路**：`MicrophoneTap`（另开 AVAudioEngine 听系统默认输入——选了别的麦克风
     时听的是另一个）、`LiveHooks.tap`、`LiveAudio.chunk(AVAudioPCMBuffer…)` 删了。暂停时关那条连接（`isEnabled`），暂停的那段不进字幕。
-    它的样本回调 SDK 要一个串行队列、不收 nil：全仓库唯一的这个 `DispatchQueue`（`kitty.record.listen`，mac-native §3 写明的例外）。
+    它的样本回调 SDK 要一个串行队列、不收 nil：全仓库唯一的这个 `DispatchQueue`（`lm.record.listen`，mac-native §3 写明的例外）。
     会话拿着开录时那个设备，录着时在系统设置里换输入不影响录音和字幕（E17 的「后半段没有字幕 · 麦克风换了，接不回去」不再有）。
   - 显示：录音 HUD 计时下面一行 11 pt 再次文字色写这一次用的麦克风（`RecordingHUD.setMicrophone`：和计时的字左对齐、最宽 160 尾部截断、
     高度不变、右边线不动；只录系统声音、「两者」没拿到麦克风授权时没有这行）；「两者」写录屏管线开流时定下的那个（`ScreenRecorder.microphoneID`）。
@@ -3935,7 +3935,7 @@ local_da51f8b6…/transcribe-2026-12-03/decisions.html），三轮实测在 `mac
     启动器「停止粘贴队列」（`MenuExtra.stopPasteQueue`）；剪贴板换成了不是队列写的那一份（用户自己复制了别的、
     从面板粘了别的：`ClipboardWatcher.onChange` 看到的 changeCount 不是 `written`；换下一条之前再看一遍）→ 停、岛上「剪贴板换成了
     别的内容」，不拿下一条把它冲掉；剪贴板这个功能关掉 → 停
-    （不说）。**不注册全局 Esc**（会吞掉所有 App 的 Esc）。暂停记录不影响队列。Kitty 自己借剪贴板又原样放回的（划词翻译走 ⌘C 兜底取词、
+    （不说）。**不注册全局 Esc**（会吞掉所有 App 的 Esc）。暂停记录不影响队列。Lm 自己借剪贴板又原样放回的（划词翻译走 ⌘C 兜底取词、
     排着时打关键词展开片段）不算被换了：借的那一下是带 transient 的自家写入（`Paster.ownTransient`），先不停；放回时 `Paster.restored`
     记下「snapshot 那一刻的 changeCount → 放回后的」，下一次 ⌘V / 「粘贴下一条」时 `PasteQueue.adopt` 认放回后的那个（评审时查出来的：
     原来会粘对这一条、却报「剪贴板换成了别的内容」停下）。
@@ -3946,7 +3946,7 @@ local_da51f8b6…/transcribe-2026-12-03/decisions.html），三轮实测在 `mac
     的是「换成下一条再 ⌘V」，那样第一按就跳过第一条，改成和 ⌘V 同一个意思。没在排队时按它岛上说怎么排。菜单栏、启动器只在排着时列（`ActionState.lists`、`pasteQueue`），主界面不摆（`Home.unlisted`），速查表、快捷键页、触控板
     手势照常有。
   - ponytail：安全输入开着时（密码框）拦截收不到键，那时的 ⌘V 粘的是这一条、不会自动换（关了安全输入接着用，或按「粘贴下一条」）；
-    拦截线程起着不等于建成了（`listensForPaste` 是乐观的，建不起来要等它报回来）；在 Kitty 自己的窗口里（便签正文）按的 ⌘V 拦截
+    拦截线程起着不等于建成了（`listensForPaste` 是乐观的，建不起来要等它报回来）；在 Lm 自己的窗口里（便签正文）按的 ⌘V 拦截
     不算（收键的是本 App：启动器、面板的搜索框里粘的是在搜，分不开），用「粘贴下一条」；图片条目排队时整份 PNG 读进内存、排着期间一直
     占着；`{cursor}` 不挪光标；V 按物理键位认，Dvorak 这类布局要改成按布局查。
     不做：在队列里编辑、跨重启保留、复制时自动入队、刘海两边的活动（耳朵：队列几分钟就完，角标够了）。
@@ -3984,14 +3984,14 @@ local_da51f8b6…/transcribe-2026-12-03/decisions.html），三轮实测在 `mac
   下一版才有的几样，**等这一版发了再推**，推之前问用户。H2（其余默认关的开关逐个找「用到的地方」）并进产品方向 C1 的「东西 × 动词」
   审计表一起出，方向页（https://claude.ai/artifact/8J35FhUx6YZPNc57mFcRrU）还没回，没做。O3（直达设置某一行的网址）和 #59 的公开网址
   一起以后定；O4 不做；L2 新装默认照旧浮窗；N1「新」挂多久不改。
-- **和第七轮体检**：checkup7-wip（另一个克隆 kitty-tools-macos）也改了 SettingsIndex、AppDelegate+ShotText、AppDelegate+Screenshot、
+- **和第七轮体检**：checkup7-wip（另一个克隆 lm-tools-macos）也改了 SettingsIndex、AppDelegate+ShotText、AppDelegate+Screenshot、
   LauncherModel+Search，谁后并进 macos 谁合；它的 U10④（动画表情下载搜不到）已经修了，这边没重复。
 
 ### 外部推送上岛（issue #78，2026-12-09）
 - 外部用户想让 AI 工具（Claude Code、Codex、Kettu）和脚本在跑完、出错、等确认时把提示推上刘海岛，只留一个岛；方案 A 网址、B 本机
   HTTP 接口。拍板页 https://claude.ai/artifact/6cXH7wst7hDb1ysMeDJQo7 （12 项），同日用户「全部按推荐」。分支
   `claude/issue-78-island-notify-ad38b4`（从 origin/macos 834b2e99 切出）。按第 1 项排在 0.11 收敛版之后发，代码先留在分支上。
-- 公开网址 `kittytools://notify?title=…&body=…&level=…&duration=…&openUrl=…&bundleId=…`（Dev 版 `kittytools-dev://`；Info.plist
+- 公开网址 `lmtools://notify?title=…&body=…&level=…&duration=…&openUrl=…&bundleId=…`（Dev 版 `lmtools-dev://`；Info.plist
   `CFBundleURLTypes` 第二项、名字「<bundle id>.public」，xcconfig `PUBLIC_URL_SCHEME`）：字段名照 issue，**发布后只加不改**。
   #59 定成「以后做」的 `run/<动作>` 以后也走它（`Shell/PublicLinks.swift` 分流），共用来源名单和设置页。以 bundle id 命名的那个
   网址只留给访达扩展（`AppDelegate.application(_:open:)` 按 scheme 分开，两套核对不混）。
@@ -4016,7 +4016,7 @@ local_da51f8b6…/transcribe-2026-12-03/decisions.html），三轮实测在 `mac
   补上）；`Content.dwell` 盖掉按语气算的停留。`show(_ content:actions:)`、`remember`、`holdsOutside` 对外开放。「不再接收」键盘够不着
   （不是 `Island.Action`，不进按快捷键时交给按钮的那一圈），设置里能做同样的事。来源那一行上面一条细线（`IslandRule`）、左右撑开。
   **展开的卡片在刘海屏上至少铺满岛开着时的最窄宽度**（刘海宽 + `Island.openExtra` 64；2026-12-09 真机时用户提：内容窄的卡片整块飘在
-  岛的正中、× 不在角上），Kitty 自己的卡片一起变；收着的一行照旧居中挂在刘海下面。
+  岛的正中、× 不在角上），Lm 自己的卡片一起变；收着的一行照旧居中挂在刘海下面。
 - **提示音**（2026-12-09 真机后用户加，推荐方案「照推荐加」）：网址里 `sound`——不写 / 0 / none 不响，1 / true / default 响设置里选的，
   写一个声音名（系统的、个人「声音」文件夹的）响那一声、这台 Mac 上没有就响设置里的（`NotifyLink.Sound`，名字过
   `ReminderSound.isValid`，`file:` 不认）。设置页「提示音」一行，选单照提醒详情页的拼（不响 / 系统 14 个 / 个人「声音」文件夹 /
@@ -4043,7 +4043,7 @@ local_da51f8b6…/transcribe-2026-12-03/decisions.html），三轮实测在 `mac
 ### 快捷键叫出翻译浮窗慢（issue #81，2026-12-09）
 
 外部报告：按全局快捷键叫出翻译界面要等一会儿，比快捷键叫出 Sublime Text 慢；版本、哪个快捷键、慢多少都没写。
-新探针 `KittyToolsTests/TranslateHotkeyProbeTests.swift`（按需开、用法在文件头，-O、每组一个新进程、屏外屏上各两轮）量了每一段：
+新探针 `LmToolsTests/TranslateHotkeyProbeTests.swift`（按需开、用法在文件头，-O、每组一个新进程、屏外屏上各两轮）量了每一段：
 
 | 段 | 改前 | 改后 |
 |---|---|---|
@@ -4073,7 +4073,7 @@ local_da51f8b6…/transcribe-2026-12-03/decisions.html），三轮实测在 `mac
 只能靠私有接口）；12-09 用户先要 Bartender 那样的、同日又有用户要 Ice 的（「mac 系统版本低，没有 27 的折叠」），再说「要做就做最好的，比市面上都好都丰富」。
 拍板页 https://claude.ai/artifact/3Pc1y2HDTK7XLhWtaCJESP（第 4 版「完整版」，18 项，2026-12-10「全部按推荐」）；四份调研全文、本机探针源码和日志在
 协调会话的共享笔记 `local_52cd15e9…/menubar-manager-2026-12-09/`（`features-matrix.md` 21 个产品 × 约 90 行功能、`user-voice.md` 5 个开源项目 2,285 条 issue
-+ V2EX、`feasibility.md` 每项在 27 和 15–26 上怎么做、`oss-report.md`、`notes.md` 探针结果）。工作树 `kitty-tools-menubar-manager`（分支 `menubar-manager-wip`，从 origin/macos 439c64aa）。
++ V2EX、`feasibility.md` 每项在 27 和 15–26 上怎么做、`oss-report.md`、`notes.md` 探针结果）。工作树 `lm-tools-menubar-manager`（分支 `menubar-manager-wip`，从 origin/macos 439c64aa）。
 
 - **27 上的系统事实**（27.0.1 本机探针）：菜单栏由系统进程 MenuBarAgent 画成每块屏一扇窗口，第三方图标没有自己的窗口（15–26 上一个图标一扇 25 层窗口）；
   辅助功能读 MenuBarAgent 的窗口一次拿到全部**看得见的**图标和主人（第一次 236 ms、之后约 5 ms），第三方图标的叶子 `AXButton` 都能 `AXPress`；
@@ -4084,11 +4084,11 @@ local_da51f8b6…/transcribe-2026-12-03/decisions.html），三轮实测在 `mac
   点时钟 / 电池 / Wi‑Fi 没反应、🌐N 不灵；`MBUtilities`（排序、列表）要私有权利，调不了；所有屏同一套、只能按 App。
 - **拍板（全部按推荐）**：D1 完整版，40 项里做 33 项（5 项现有产品都没有）、分 6 批约 3.5 周；D2 27 上默认白名单，设置里能换成拨系统设置
   「允许在菜单栏中显示」的开关（`trackedApplications` 的 `isAllowed`，要用户选一次控制中心的偏好文件或完全磁盘访问，没有白名单的副作用），两种都做；
-  D3 15–26 两条分隔线（小箭头左边收起、再往左始终隐藏，用户自己 ⌘ 拖）；D4 Kitty 不在「应用程序」里时（白名单方式）不收、说清为什么；
+  D3 15–26 两条分隔线（小箭头左边收起、再往左始终隐藏，用户自己 ⌘ 拖）；D4 Lm 不在「应用程序」里时（白名单方式）不收、说清为什么；
   D5 白名单收着时指针一进右边系统图标那一段就先放开（只听不拦、不发输入）；D6 麦克风 / 摄像头一开始用就展开一次、岛上说谁在用；
   D7 面板有屏幕录制就用真图标（每次展开时顺手截、缓存），没有用 App 图标（**2026-12-12 用户改成一律 App 图标**，见第 3 批）；D8 刘海岛插件添加了时点刘海那一张加一排收起的图标；
   D9 启动器和面板都能搜，连图标菜单里打开过的项；D10 按条件露出（App 在前台、电量低 / 充电、断网、专注模式、开会、接外接屏）；
-  D11 演示模式（手动 + Kitty 录屏、截全屏、屏幕镜像时自动，敏感 App 点也不出）；D12 不替用户排先后；D13 不做菜单栏底色；
+  D11 演示模式（手动 + Lm 录屏、截全屏、屏幕镜像时自动，敏感 App 点也不出）；D12 不替用户排先后；D13 不做菜单栏底色；
   D14 图标间距放「高级…」、写清要重开各 App；D15 名单、配置档、条件跟导出走，跨 Mac 同步默认关能开；D16 插件「菜单栏收纳」（Menu Bar Tidy），
   「桌面」组，默认不添加，辅助功能必要、屏幕录制和系统偏好文件可选，添加状态不跟同步；D17 别的收纳工具在跑时不收、页顶橙字，白名单方式下不碰系统设置；
   D18 先不做：图标变了就露出、Touch ID、脚本做的自定义图标、刘海小组件。
@@ -4105,7 +4105,7 @@ local_da51f8b6…/transcribe-2026-12-03/decisions.html），三轮实测在 `mac
   白名单只按能有菜单栏图标的 App 算（纯后台进程起落不跟着换名单、系统菜单栏不反复重排）；只在这个插件的偏好变了时动。
 - **第 2 批（15–26）**：`MenuBarTidy/MenuBarDividers.swift`（§4 表补上）。小箭头左边两条分隔线（| 收起、‖ 始终隐藏，autosaveName
   记位置；小箭头先建、线后建，新建的状态栏项排在最左，第一次添加什么都不藏），收着时 | 撑到屏宽两倍（500–10,000 点，照 Hidden Bar），
-  展开时 ‖ 撑开，全部展开都不撑；公开接口、不要授权、不管 Kitty 装在哪。15–26 上没有名单：设置页第一组换成「怎么收起」一句，
+  展开时 ‖ 撑开，全部展开都不撑；公开接口、不要授权、不管 Lm 装在哪。15–26 上没有名单：设置页第一组换成「怎么收起」一句，
   「新出现的图标」「麦克风、摄像头」不出（SettingsIndex.isShown 跟着；「全部改回常显」后来并进一键还原），新出现的 App 不记、不问。
   有刘海时设置页列出被刘海挡住的 App（辅助功能读每个图标的位置，和刘海那一块重叠的算；`MenuBarSections.coveredByNotch`），
   点开它们的面板在第 3 批。这台是 27，只能靠单测和屏外截图，真机项在 HANDTEST「菜单栏收纳第 2 批」。
@@ -4147,13 +4147,13 @@ local_da51f8b6…/transcribe-2026-12-03/decisions.html），三轮实测在 `mac
 - **第 5 批（条件、配置档、演示模式、刚打开先露）**：`MenuBarTidy/MenuBarSignals.swift`（此刻的情况）。每个 App 一行的按钮换成「⋯」菜单
   （放进分组 / 收着时也露出来 / 演示时藏起来），行下面一行小字说它挂了什么。按条件露出（D10）：在前台、电量低于 10–50%（没充电时）、在充电、
   断网、专注模式开着（任何一个；指定某个模式要先列得出这台 Mac 有哪些模式，同 SystemFocus 的 ponytail）、日历里此刻有日程（NextEvent.inMeeting，
-  只在已有授权时读、一分钟最多一次；设置里勾它的那一刻问授权）、接着外接屏；满足任意一条就露。都是 Kitty 已经在用的信号，每秒读一次
+  只在已有授权时读、一分钟最多一次；设置里勾它的那一刻问授权）、接着外接屏；满足任意一条就露。都是 Lm 已经在用的信号，每秒读一次
   （MenuBarTidy.evaluate，网络监听只在有人用「断网」时开，专注模式要跑起来由 SystemFocus.wanted 加的 menuBar 管）。27 并进白名单的放行，
   15–26 整段展开、都不满足了收回（只收自己展开的，用户中间动过就不管）。存 `Prefs.menuBarTidyConditions`（留在本机）。
   配置档（27）：几套三段名单（`menuBarTidyProfiles`、在用的 `menuBarTidyProfile`，留在本机），`menuBarTidySections` 一直是在用的那一套，
   换的时候先存回再换上；可设自动切换条件（外接屏、专注模式、开会、充电、断网；第一套满足的，都不满足回默认；只在自动目标变了时换，手动换过的
   不被每秒拉回去），新全局动作「切换菜单栏配置档」按顺序换、小箭头右键「配置档 ›」。15–26 上图标归哪段看位置，换名单换不动，没有配置档。
-  演示模式（D11）：手动开关（新全局动作「菜单栏演示模式」、小箭头右键、设置；不存偏好，重开就关）+「Kitty 截图、录屏和投屏时自动打开」
+  演示模式（D11）：手动开关（新全局动作「菜单栏演示模式」、小箭头右键、设置；不存偏好，重开就关）+「Lm 截图、录屏和投屏时自动打开」
   （默认开：截图 / 录屏框选到出完图、录着、有屏在镜像）。开着时要藏的 App（`menuBarTidySensitive`，每个 App 的「⋯」里勾，留在本机）
   27 上什么状态都藏（plan 的 `hiding`，面板放出来、条件满足也不放），面板、刘海岛、搜索都不列，点了不打开；15–26 要露的那段里有它就不展开、
   岛上说。截图前 `AppDelegate.beginCapture` 先等它藏好（27 看系统菜单栏画没画它、最多 0.3 s；15–26 等 0.25 s）再冻结；没挑要藏的 App 时一步都不多等。
@@ -4165,11 +4165,11 @@ local_da51f8b6…/transcribe-2026-12-03/decisions.html），三轮实测在 `mac
 - **第 6 批（图标间距、名单跟着同步、内存）**：`MenuBarTidy/MenuBarSpacing.swift`。设置 › 菜单栏收纳 多了「高级…」（`.advancedSheet`）：
   图标间距（D14）四档 标准 / 紧凑 / 更紧 / 最紧（`NSStatusItemSpacing` / `NSStatusItemSelectionPadding` 16/16、10/12、6/8、2/4，
   公开的 CFPreferences 写这台机器的全局偏好，标准 = 删掉两个键；别处改成别的数时显示「别处改过的」），系统只在 App 建图标时读：「重新打开它们…」
-  确认后一个个礼貌地退出（10 秒没退的跳过）再在后台打开，不含 Kitty 的两个版本和系统的，系统图标要重新登录；「正在重开」记在 MenuBarTidy 上
+  确认后一个个礼貌地退出（10 秒没退的跳过）再在后台打开，不含 Lm 的两个版本和系统的，系统图标要重新登录；「正在重开」记在 MenuBarTidy 上
   （换一页回来不会叠着开第二轮），确认框列的那几个就是要重开的（不再重算）。读的时候所有机器那一层（`defaults write -g` 写的）有值也算
   「别处改过的」，选「标准」两层都删。移除插件不改回来（说明里写了）。导出（D15）：名单本来就跟着导出，评审发现三段名单、分组、条件、
   配置档这几段 JSON 按 `.string` 的 4096 字上限走，配置档一多就从导出里消失、导入时被删回默认——改登记成 `.text`（65,536）。
-  内存探针加了第 8 节（`TEST_RUNNER_KITTY_MEMORY_PROBE_ONLY=menubar`，2026-12-10 Debug 屏外）：面板 30 格（当时带真图标），热身后每开一次 +2 MB、
+  内存探针加了第 8 节（`TEST_RUNNER_LM_MEMORY_PROBE_ONLY=menubar`，2026-12-10 Debug 屏外）：面板 30 格（当时带真图标），热身后每开一次 +2 MB、
   放掉回落；搜索的行最坏（30 个图标各记满 150 项、4530 行带拼音）+9 MB，挂到空闲回收上丢掉（`dropSearchCache`，下次搜时重建）。
   **没做的**：名单跨 Mac 同步（D15 的「能勾」）——先做了一版（这台的开关拨开时六个名单键进设置同步），评审推演出会丢数据：整串 JSON
   按后改的赢，会把另一台没装的 App 的设置抹掉；在用哪套配置档跟着这台的屏幕、Wi‑Fi，同步过去就挂在别人的配置档上；先开开关后加入同步，
@@ -4180,19 +4180,19 @@ local_da51f8b6…/transcribe-2026-12-03/decisions.html），三轮实测在 `mac
   `{bundle: {_0: <bundle id>}}`，值 `{isAllowed, location: {bundle: …}, menuItemLocations: [{bundle: …}]}`。同晚用户点头跑了写入探针：
   `_CFPreferencesSetValueWithContainer` + `_CFPreferencesSynchronizeWithContainer`（经 cfprefsd，container 是组容器根目录）把一个 App 的
   `isAllowed` 改成 false，图标当场消失、不用推菜单栏，改回后回来、一字不差（第一轮会话中断把用户的 Clash 关着了，已恢复；之后的探针被打断也会先改回）。
-  第一次要在打开面板里选那份文件，之后读写不用再选；详见共享笔记 notes.md。**做了**（同晚用户「做 D2」，见下面「D2 系统开关」）；网址调用（`kittytools://menubar/…`）等公开网址入口（PublicLinks，issue #78）合进这个分支再接。真机项在 HANDTEST「菜单栏收纳第 6 批」。
+  第一次要在打开面板里选那份文件，之后读写不用再选；详见共享笔记 notes.md。**做了**（同晚用户「做 D2」，见下面「D2 系统开关」）；网址调用（`lmtools://menubar/…`）等公开网址入口（PublicLinks，issue #78）合进这个分支再接。真机项在 HANDTEST「菜单栏收纳第 6 批」。
 
 - **D2 系统开关（27）**：`MenuBarTidy/MenuBarSystemSwitch.swift`。设置 › 菜单栏收纳「收起方式」：白名单（默认）/ 系统开关（`Prefs.menuBarTidyEngine`，
   留在本机）。换成系统开关时没选过那份文件的先弹打开面板选一次（`requestAccess`，cfprefsd 才肯读），选了读得到才换。这种方式下不开白名单：
   `apply` 照同一份 `MenuBarSections.plan`（状态、面板放出来的、条件、刚打开先露、演示模式要藏的都算）得出「此刻该藏哪些」，按
   `MenuBarSystemSwitch.plan` 拨：只关开着的（用户自己关掉的不记账、不碰）、只开账上的；账本 `Prefs.menuBarTidySwitchedOff`（这台自己的、不注册默认值）
   **先记账再写**，写成了再把打开的从账上去掉；该藏的没变就不读写 cfprefsd（`switchedTo`），读写不成的每 10 秒重试。停（移除插件、退出）、换回白名单、
-  启动时插件没添加着（上次收着时崩了）都按账打开回来、清账。用不着白名单那些补救：D5 放开、麦克风展开都不做；Kitty 不在「应用程序」里也能收
+  启动时插件没添加着（上次收着时崩了）都按账打开回来、清账。用不着白名单那些补救：D5 放开、麦克风展开都不做；Lm 不在「应用程序」里也能收
   （`outsideApplications` 只拦白名单）。读写走 cfprefsd 的私有 `_CFPreferences{Copy,Set,Synchronize}…WithContainer`（按名字现取，取不到就没有这种方式；
   选了才用它）。评审后改的：启动时插件没添加着按账打开那一步挪到真会走到的地方；打开不成（读不了）时岛上列出还关着哪几个、给「打开系统设置」，
   换回白名单后每 10 秒再试；打开的那几个等 2 秒复查读回来确认开着了才离账（写完被系统菜单栏进程整段盖回去的，复查时再打开），`restore` 只清读回来
   确认了的；读之前先同步、写之前再读一次，别人刚改过就重读重算（.stale），写完只核对改的那几项、同步的结果不再丢；账本先落盘
-  （`synchronize`）再拨；Kitty 的正式版、Dev 版都不碰；「收起方式」不注册默认值（导入、备份换不了它）、不再在白名单框架没了时悄悄换过去；
+  （`synchronize`）再拨；Lm 的正式版、Dev 版都不碰；「收起方式」不注册默认值（导入、备份换不了它）、不再在白名单框架没了时悄悄换过去；
   读不了算收不起（`.noAccess`），岛上和设置页给重新选文件；面板点开一个用户自己关掉的，说它在系统设置里关着（不是放不下）。真机项在 HANDTEST「菜单栏收纳 D2」。
 
 - **一键还原**（2026-12-10 用户「做一个一键还原的开关，防止用户误操作」）：设置 › 菜单栏收纳「出了问题」的「一键还原…」（原来的「全部改回常显」并进来）
@@ -4213,26 +4213,26 @@ local_da51f8b6…/transcribe-2026-12-03/decisions.html），三轮实测在 `mac
   照思路自己写）：露不出来时先发合成的 ⌘-拖把它挪到竖线右边、刘海和前台 App 菜单右边放得下的最靠左那一格（`MenuBarSections.dropTarget`），记下它原来右边的邻居
   （`returnSpot`）；按开它的菜单；菜单关了、指针离开菜单栏、没按着鼠标时挪回邻居旁边（`returnLentWhenIdle`），挪不回去岛上说一声。事件照 Ice 送：带图标窗口编号的
   三个字段和目标进程，每个先往那个进程发一个空事件、再经会话层发真的，靠**全仓库第七处事件拦截**确认送到（只为一个事件建、50 ms 就撤；mac-overlay-panel §11），
-  按下、抬起各等窗口挪一下，不成重来最多 5 次。ponytail：挪回去之前 Kitty 退出、插件移除的，它就留在小箭头那边；这台开发机是 27，这条路只能在 15 / 26 上手测。
+  按下、抬起各等窗口挪一下，不成重来最多 5 次。ponytail：挪回去之前 Lm 退出、插件移除的，它就留在小箭头那边；这台开发机是 27，这条路只能在 15 / 26 上手测。
   **27 上按用户那块屏找那一格**（2026-12-13 用户视频：主屏面板里点 AlDente，它的弹出框开到外接屏上；面板方式下弹出的位置也不对）：辅助功能按下去，
   菜单开在「活动」的那条菜单栏上（Thaw 源码里记的），可能是另一块屏；放出来以后也没核对它在用户这块屏上看不看得见。现在点开时记下面板在哪块屏（没开着面板看指针；那块屏没有菜单栏时用有菜单栏的那块，
   `MenuBarItems.strip(at:)`），在系统菜单栏进程画的那块屏的那一份里找它的第几个（`MenuBarSections.visibleSlot`：正中在那一条里、不在刘海后面、
   不和别的 App 的格子叠在一起——收进 « 的报的是 « 的框），看不见就不按、岛上说放不下；有几块屏时真点这一格（`MenuBarItems.click`，右键也是），
   一块屏照旧先按、按不开再点。
 - **照 Ice 的操作**（2026-12-12，0.11.0 测试包用户「打开菜单栏收纳后看不到小箭头」，用户「尽量保持和 ice 的操作一样」；
-  同日用户在合包会话里选了「A 画进 Kitty 图标里」（Kitty 图标藏了就退回单独的小箭头）和 15–26 的分隔线「像 Ice 那样摆」——
-  **推翻第 2 批「第一次添加什么都不藏」**：竖线紧贴小箭头左边，第一次添加就把 Kitty 左边的图标全部收起，27 同样照位置收起；
+  同日用户在合包会话里选了「A 画进 Lm 图标里」（Lm 图标藏了就退回单独的小箭头）和 15–26 的分隔线「像 Ice 那样摆」——
+  **推翻第 2 批「第一次添加什么都不藏」**：竖线紧贴小箭头左边，第一次添加就把 Lm 左边的图标全部收起，27 同样照位置收起；
   另两项也是同日用户选的：「照 Ice 默认不建」（「始终隐藏」默认关）、「保持默认常显」（27 新出现的图标默认常显，不跟 Ice）；拍板页
   https://claude.ai/artifact/EWoxYPuES8nZqTc8wq7xsu，只读了 Ice 的 README、发布说明、issue 和 Thaw 的公开文档，没看代码）：
   看不到的原因是小箭头是单独的状态栏项、建的时候排在最左，图标一多就被刘海挡住 / 收进 27 的 «。**本机 27.0.1 探针**：新建的状态栏项
   一律排在已有图标的最左，本进程偏好里的「NSStatusItem Preferred Position」只决定几个新项之间的先后（给 0 也排最左），位置由系统菜单栏
-  进程自己的表记——单独一项摆不到 Kitty 旁边。所以**小箭头画进 Kitty 自己的图标里**（`StatusItem.arrow`，同一格「‹ 🐱」：点左边那一块是
-  小箭头、⌥ 点、右键 / ⌃点是它的菜单，点猫照旧；27 上左键由系统的展开界面接口叫开，按那一刻指针在哪半边分；角标贴着猫；Kitty 图标
-  藏着时退回原来单独的小箭头——27 上它排在最左，图标多时可能被挤到刘海后面），Kitty 图标就是界线（同 Ice 自己的图标和「隐藏」线挨着）：15–26 第一次添加
-  （`Prefs.menuBarTidyLaidOut`，这台自己的）时把竖线摆到 Kitty 图标紧左边（建之前写系统记位置的键 = Kitty 的位置 + 1；Kitty 的位置先读
+  进程自己的表记——单独一项摆不到 Lm 旁边。所以**小箭头画进 Lm 自己的图标里**（`StatusItem.arrow`，同一格「‹ 🐱」：点左边那一块是
+  小箭头、⌥ 点、右键 / ⌃点是它的菜单，点猫照旧；27 上左键由系统的展开界面接口叫开，按那一刻指针在哪半边分；角标贴着猫；Lm 图标
+  藏着时退回原来单独的小箭头——27 上它排在最左，图标多时可能被挤到刘海后面），Lm 图标就是界线（同 Ice 自己的图标和「隐藏」线挨着）：15–26 第一次添加
+  （`Prefs.menuBarTidyLaidOut`，这台自己的）时把竖线摆到 Lm 图标紧左边（建之前写系统记位置的键 = Lm 的位置 + 1；Lm 的位置先读
   系统存的，没存过按离屏幕右边多远算，`MenuBarSections.anchorPosition`），测试包里已经建过的拿掉重摆；27 第一次添加、名单还空着时
-  Kitty 左边的 App 记成收起、右边的常显（`firstLayout`），已经排好的不动。按住 ⌘ 在菜单栏上按下先全部露出来（Ice 0.6.0），27 上松手后
-  那个 App 的图标落在 Kitty 图标左边 = 收起、右边 = 常显（`dropped`，岛上说一声；一个 App 有图标在右边就算常显）；「始终隐藏」默认关
+  Lm 左边的 App 记成收起、右边的常显（`firstLayout`），已经排好的不动。按住 ⌘ 在菜单栏上按下先全部露出来（Ice 0.6.0），27 上松手后
+  那个 App 的图标落在 Lm 图标左边 = 收起、右边 = 常显（`dropped`，岛上说一声；一个 App 有图标在右边就算常显）；「始终隐藏」默认关
   （`Prefs.menuBarTidyAlwaysHidden`，Ice 0.11.3；关着时名单里的始终隐藏算收起、15–26 不建双线，打开时双线摆到竖线紧左边；名单里已经有
   始终隐藏的这台替他打开；留在本机）；点空白处露着再点，开着始终隐藏时连它一起露、关着时收起（`emptyClicked`，Ice 0.6.2）；悬停多久
   能调（`Prefs.menuBarTidyHoverDelay`，0.2–1.5 s，默认 0.4，Ice 0.10.4）。保持我们的：27 新出现的图标默认常显（Ice 默认进隐藏段是它被
@@ -4269,12 +4269,12 @@ local_da51f8b6…/transcribe-2026-12-03/decisions.html），三轮实测在 `mac
 FAQ 在 main 上的分支 `claude/faq-discoverability` `e6d3ac5e`（等下一版发了再推）。都没 push、没并、没写更新日志。做法和取舍在 §10「可发现性」，
 待手测 HANDTEST「已有的功能找得到」1–18。H2 等产品方向页回复后并进 C1 的审计表。
 
-**2026-12-03–04：转文字插件**（拍板页 7itoN6UcazacuMNuFNWify「全部按推荐」）：第一期 1–7 批在工作树 `kitty-tools-macos-transcribe`、分支 `transcribe-wip`
+**2026-12-03–04：转文字插件**（拍板页 7itoN6UcazacuMNuFNWify「全部按推荐」）：第一期 1–7 批在工作树 `lm-tools-macos-transcribe`、分支 `transcribe-wip`
 （从本地 macos a9220575），每批评审后一个提交，没 push、没并、没升版本；做法和取舍在 §10「转文字」，手测在 `HANDTEST.md`「转文字」（真机都还没走）。
 第二期（第 8 批分说话人）等用户的会议录音验证阈值。
 
 **2026-11-27–30：产品体检**（用户「从产品和用户的角度全面优化」「优先 macos」，补了「少写字、让布局自己说话」「视觉对齐、按视觉重心摆不对称图标」两条原则；
-拍板页 https://claude.ai/artifact/TuBcxkCrQNbfhfQHnhYNDb 56 项，「全部按推荐」）：分支 `visual-align-wip`（工作树 `kitty-tools-macos-visual`，从 origin/macos
+拍板页 https://claude.ai/artifact/TuBcxkCrQNbfhfQHnhYNDb 56 项，「全部按推荐」）：分支 `visual-align-wip`（工作树 `lm-tools-macos-visual`，从 origin/macos
 `80970f64`、后来变基到 `d71c4a6a`），八个提交：第 1 批上手与提示 `a200851e`、第 2 批新装默认值 `ed4e96ca`（这两批已并进 0.10.5 集成分支 `claude/v0105`）、
 第 3 批启动器 `18347b49`、第 4 批剪贴板与翻译 `003b3778`、第 5 批截图与录制 `10921d2b`、第 6 批提醒与便签 `4322f41d`、第 7 批少写字与视觉对齐 `89a2c699`、
 第 8 批抢先体验 / 闪退反馈 / 拷贝环境信息 `e772f475`；P4 README 第一句在 main 分支 `714f539f`。和拍板不一样的：B1「在文件里搜」放在网页兜底**后面**
@@ -4291,7 +4291,7 @@ FAQ 在 main 上的分支 `claude/faq-discoverability` `e6d3ac5e`（等下一版
 （算一个）和「暂停 / 继续录制」。设置窗内存不回落那个会话（`claude/settings-memory`）还在做，没收。没 push、没 tag；测试包在工作树 `macos/build/`，
 用户测完说「发布」再发。待手测：HANDTEST「启动台的隐藏 App 和常用一排」「片段展开」「拷贝图中文字」「录制暂停」「插件侧栏改版」「美化与提速手测」各节。
 
-**2026-11-23–24：美化与提速**（外部反馈「UI 可以更美、有些卡」，用户「全部按推荐」）：分支 `polish-wip`（工作树 `kitty-tools-macos-polish`，
+**2026-11-23–24：美化与提速**（外部反馈「UI 可以更美、有些卡」，用户「全部按推荐」）：分支 `polish-wip`（工作树 `lm-tools-macos-polish`，
 从 origin/macos `7c94b0f1`），提交 `0ae5c297`…`1fb770c1`，随 0.10.3 集成分支合进去（见上一条），没单独 push、没升版本、没写更新日志、没打包；做了什么、数字和没达到的目标见 §10「美化与提速」。
 App 图标的 `.icon` 样稿用户选了 A（`build/research/polish-2026-11-23/icon/overview.png`），第 6 批 `1a801cfc` 已进包。待手测：HANDTEST「美化与提速手测」1–56。
 
@@ -4308,11 +4308,11 @@ App 图标的 `.icon` 样稿用户选了 A（`build/research/polish-2026-11-23/i
 （App 快捷键面板改版三批）、`claude/secure-input-hotkeys`（安全输入的小锁和录键提醒，issue #27 第二轮）。11-16/17 那几个旧分支查过都已经以改过的样子进了
 0.10.0；`claude/launcher-crash` 的测试提交是 0.10.0 之前的、没收。更新日志 0.10.2 共 12 条（`Subprocess` 那条看不出来，不写）；`WhatsNew` 挑了
 「截图圆角」一个。arm64 + x86_64 测试包在工作树 `macos/build/`。没 push、没 tag；用户测完说「发布」再发。待手测：HANDTEST「空闲时释放识字模型」1–5、
-「剪贴板图片行」1–8、「截图圆角」1–10、「设置的两处反馈」1–5、「剪贴板空格预览」1–10、「截图、录屏、长截图拍到 Kitty 自己的窗口」1–5、
+「剪贴板图片行」1–8、「截图圆角」1–10、「设置的两处反馈」1–5、「剪贴板空格预览」1–10、「截图、录屏、长截图拍到 Lm 自己的窗口」1–5、
 「App 快捷键手测」37–45、「安全输入挡住快捷键」6–15。
 
 **2026-11-20：0.10.2 已发布**（用户「测过了，发布」）：tag `macos-v0.10.2` = `a67e31c4`（latest），origin/macos 快进 `ffc5a397` → `a67e31c4`。
-附 `Kitty.Tools_0.10.2_arm64.dmg/.zip`、`macos-update.json`、`_x86_64.dmg/.zip`，两条 curl 都 200，UpdaterTests 用这次的 zip 过。
+附 `Lm.Tools_0.10.2_arm64.dmg/.zip`、`macos-update.json`、`_x86_64.dmg/.zip`，两条 curl 都 200，UpdaterTests 用这次的 zip 过。
 arm64 包是发布前从同一个提交重打的（第一次打完 x86_64 的归档把 arm64 的 dSYM 顶掉了）；dSYM 在工作树 `macos/build/dsym-0.10.2-arm64` /
 `-x86_64`（UUID 和包里的对得上），发布说明 `macos/build/release-notes-0.10.2.md`（感谢 #39 @DCDYSMRZ）。上面列的手测用户说测过了，没逐条打勾。
 
@@ -4320,7 +4320,7 @@ arm64 包是发布前从同一个提交重打的（第一次打完 x86_64 的归
 发布前按用户「先并进来再发」又并了 #36（输入框不弹系统「填充验证码」）、#37（平滑滚动按修饰键缩放时停滑、钉图滚轮缩放幅度）、#32（跨设备同步来的
 剪贴板不看临时标记）三个提交，更新日志补三条（共 34 条）、日期改成 11-19；这三处用户没在测试包里试过。全量 2539 过（第一遍
 `NoteImageThumbnailTests.failedDecodesAreNotRetriedAndDoNotInvalidate` 在 Spotlight 占满 CPU 时超时，单独两遍、再跑全量都过）、
-UpdaterTests 用这次的 zip 过。附 `Kitty.Tools_0.10.1_arm64.dmg/.zip`、`macos-update.json`、`_x86_64.dmg/.zip`，两条 curl 都 200。
+UpdaterTests 用这次的 zip 过。附 `Lm.Tools_0.10.1_arm64.dmg/.zip`、`macos-update.json`、`_x86_64.dmg/.zip`，两条 curl 都 200。
 dSYM 在集成工作树 `macos/build/dsym-0.10.1-arm64` / `-x86_64`；发布说明 `macos/build/release-notes-0.10.1.md`（照 0.10.0：从旧版升级、更新内容、
 感谢 #31–#37、安装，中英）。issue #32–#37 还没回复、没关。
 
@@ -4359,7 +4359,7 @@ dSYM 在集成工作树 `macos/build/dsym-0.10.1-arm64` / `-x86_64`；发布说�
 issue 已回复两条（单词模式默认开、截图看起来是关了；句子讲解和附加要求会做；追加的朗读速度先做）。朗读速度当天做了（§10 同一节最后一条），
 讲解和附加要求也做完。都没 push、没并回 macos；0.10.1 的更新日志要写这三条；待手测 HANDTEST「朗读速度」1–4、「句子讲解与附加要求」。
 
-**2026-11-18：启动器浏览文件夹（路径模式）**（§10 同名一节）：检出 `kitty-tools-macos-path`（分支 `path-wip`，从 origin/macos `ffe16444`）
+**2026-11-18：启动器浏览文件夹（路径模式）**（§10 同名一节）：检出 `lm-tools-macos-path`（分支 `path-wip`，从 origin/macos `ffe16444`）
 两个提交（第二个是真机实测后改的匹配：名字中间至少两个字、不带隐藏项）；全量单测过、英文补齐。用户装测试包试过说「没问题，
 放到 0.10.1 里面去」（改了拍板 15A 原定的「0.10.2 之后」），以合并提交并进 `claude/v0101-cc84e7`，0.10.1 更新日志加了两条。
 没 push。待手测 HANDTEST「启动器浏览文件夹」1–18。
@@ -4368,9 +4368,9 @@ issue 已回复两条（单词模式默认开、截图看起来是关了；句�
 开始执行直至全部完成」。分支 `claude/backlog-0de062`（工作树 `.claude/worktrees/backlog-0de062`，从 `i18n-wip` 的 `161c2925`）按族五批、
 各批评审后一个修改提交，第六批写文档、更新日志（并进 0.10.0 那一条，中英）；`MARKETING_VERSION` 没动。2026-11-18 用户「放到 0.10.0
 里面去」：合并进 `i18n-wip`（合并提交，字串目录按 key 三方合并、两边没有同改的一条）。没并回 macos、没 push、没打 tag。测试包
-`Kitty Tools_0.10.0_搁着的计划_arm64.dmg`（合并前从分支打的，没有访达右键那四个提交）。待手测 HANDTEST「搁着的计划手测」1–26。X21–X24 照拍板留到以后。
+`Lm Tools_0.10.0_搁着的计划_arm64.dmg`（合并前从分支打的，没有访达右键那四个提交）。待手测 HANDTEST「搁着的计划手测」1–26。X21–X24 照拍板留到以后。
 
-**2026-11-17：平滑滚动插件**（§10「平滑滚动」，issue #14）：先在 `smooth-scroll-wip`（检出 `kitty-tools-macos-smoothscroll`，
+**2026-11-17：平滑滚动插件**（§10「平滑滚动」，issue #14）：先在 `smooth-scroll-wip`（检出 `lm-tools-macos-smoothscroll`，
 从 origin/macos `09e5eced`）做完第 1 批、跑过实机自检；同日用户「修改的功能都放到 0.10.0 里面去」「合并到 i18n-wip」，
 挪到 `smooth-scroll-0.10`（同一个检出，变基到 `i18n-wip` 的 `70f5d90d`，含插件页改版、睡眠关蓝牙、钉图选字）：换成插件页改版的写法
 （`Plugin.swift` 的声明、新建的「键盘与鼠标」组、统一的「权限」和「关于这个插件」两组、添加状态不同步），补英文，0.10.0 更新日志加一条、
@@ -4391,7 +4391,7 @@ issue 已回复两条（单词模式默认开、截图看起来是关了；句�
 
 **2026-11-15：折叠的服务不自动翻译**（有用户问折叠的 AI 服务还耗不耗 token：会，折叠只藏正文、所有启用的服务都请求，
 「闪一下」是折叠着也在画的彗星光和完成闪光）：拍板页 https://claude.ai/artifact/DFEx7K9FX9TXnW7kCuy42c 七项「全部按推荐」
-（对标 Easydict 的点开才查）。分支 `collapse-wip`（检出 `kitty-tools-macos-collapse`，从 macos `58f15ee3`）一个提交：
+（对标 Easydict 的点开才查）。分支 `collapse-wip`（检出 `lm-tools-macos-collapse`，从 macos `58f15ee3`）一个提交：
 折叠 = 不自动翻译、不加开关，点开才翻当前原文，主结果不认没翻的和点开后才翻的，静默替换 / 截图盖回先用没折叠的；规矩在
 mac-translate §2。没并回 macos、没 push；**下一版的更新日志要写一句**（老用户折叠过的服务以后要点开才翻）。待手测 HANDTEST
 「折叠的服务不自动翻译」1–11。Windows 同样改，写进 Windows 的 PLAN（D7）。
@@ -4408,14 +4408,14 @@ sync-server。没并回 macos、没 push、没打 tag；待用候选包走
 插件页 + 保持唤醒做完，全量单测过；没并回 macos、没 push、没写更新日志（下一版发版时写，`WhatsNew` 也那时挑）。
 待手测 HANDTEST「插件与保持唤醒」。#14 平滑滚动还没开始。
 
-**2026-11-10：按 App 停用快捷键**（§10 同名一节）：检出 `kitty-tools-macos-hotkeyblock`（分支 `hotkey-block-wip`，从 macos
+**2026-11-10：按 App 停用快捷键**（§10 同名一节）：检出 `lm-tools-macos-hotkeyblock`（分支 `hotkey-block-wip`，从 macos
 `80e01660`）一个提交，写了 0.8.1 的更新日志；没并回 macos、没 push。待手测 HANDTEST「按 App 停用快捷键」1–9。Windows 那一半是
 `windows/PLAN-v17.md`（windows 分支）。
 
 **2026-11-18：0.10.0 已发布**（tag `macos-v0.10.0` = `0469a924`，latest；用户「合并完后准备打包 0.10.0，然后准备发布」→ 看过发布步骤后「Release」）：
 从 `focus-wip`（识别专注模式 + 刘海岛照 Alcove 的那一轮，并进了 i18n-wip 691f1566 之后的全部）打包，`origin/macos` 快进 `09e5eced..0469a924`。
 附 arm64 DMG / `_arm64.zip` / `macos-update.json` 和 Intel 的 `_x86_64.dmg` / `.zip`；两条 curl 都 200、`releases/latest` 是它。dSYM 在那个工作树
-（`kitty-tools-macos-focus`）的 `macos/build/dsym-0.10.0-arm64`、`dsym-0.10.0-x86_64`（Intel 那次把 arm64 的归档顶掉了，arm64 重打了一遍才留下对得上的）。
+（`lm-tools-macos-focus`）的 `macos/build/dsym-0.10.0-arm64`、`dsym-0.10.0-x86_64`（Intel 那次把 arm64 的归档顶掉了，arm64 重打了一遍才留下对得上的）。
 发布说明照 0.9.0 的格式（中英两份：从旧版升级、更新内容、感谢 #21 #22 #25 #28 和 #3 #14 #27 #30、安装）。打包时修了 build-dmg.sh 在 Intel 那次把
 发布说明里的文件名写成 `_x86_arm64.dmg`。全量 2432 过、UpdaterTests 用这次的 zip 过。**没做**：README / 官网英文版（`site-en-wip`）没推——它还没写
 11-16 之后加的功能；issue #3 #14 #27 #30 的回复和关闭等用户看过回复；各批真机手测照旧没走完（HANDTEST「刘海岛上的专注模式」1–29、「搁着的计划手测」1–26 等）。
@@ -4438,7 +4438,7 @@ PR #17 #20 都还开着，要回复 / 关闭等用户说）；README 和官网�
 启动器「应用别名」、快捷键「在这些 App 里停用」。发布说明照 0.8.0 的格式，「感谢」写了 #13 #12 #11。PR #13 留下的小尾巴没做：
 启动台搜索不认 App 别名、「命令和别名」查重不知道 App 别名、`Bundle(url:)` 取 bundle id 会常驻一份 Bundle。
 
-**2026-11-10：启动器 / 启动台按使用习惯排 App**（§10 同名一节）：检出 `kitty-tools-macos-ranking`（分支 `ranking-wip`，从 macos
+**2026-11-10：启动器 / 启动台按使用习惯排 App**（§10 同名一节）：检出 `lm-tools-macos-ranking`（分支 `ranking-wip`，从 macos
 `a15a904e`）一个提交，全量单测过；没并回 macos、没 push、没写更新日志（下一版发版时写）。待手测 HANDTEST「按使用习惯排 App」1–6。
 
 **2026-11-09：0.8.0 已发布**（tag `macos-v0.8.0`，latest；用户先要了测试包、装上试过说「没问题，发布」）：从 macos `a0fec9ef`
@@ -4446,22 +4446,22 @@ PR #17 #20 都还开着，要回复 / 关闭等用户说）；README 和官网�
 全量单测 2101 过，`UpdaterTests` 用这次的 zip 过。发布说明照 0.7.3 的格式（这一版没有外部贡献者的新提交，不写「感谢」）。
 关于页「未来计划」的四条（片段关键词、粘贴队列、窗口布局、程序坞速览）都还没做，原样留着。上面这些「待手测」照旧没逐条走完。
 
-**2026-11-08：访达右键（第十一族）**（§10「访达右键」）：两张拍板页都「全部按推荐」；检出 `kitty-tools-macos-finder`
+**2026-11-08：访达右键（第十一族）**（§10「访达右键」）：两张拍板页都「全部按推荐」；检出 `lm-tools-macos-finder`
 （分支 `finder-wip`，从 macos `8bbc2f8d`）做完最早两批、和业界对齐、右键扩充三批（11 项）、六轮独立检查的修正、4 个新功能、
 刘海岛进度条；同日用户说「提交并合并到 macos」，以合并提交并进 macos（全量单测过），没 push、没动版本号和更新日志。
 用户真机试过一轮没发现问题；待手测 HANDTEST「访达右键手测」1–53。
 
 **2026-11-08：截图翻译盖回的小字（0.8.0）**（§10「截图翻译盖回的小字」）：第一轮 9 项、第二轮 6 项都「全部按推荐」；检出
-`kitty-tools-macos-overlay`（分支 `overlay-wip`，从 macos `15bcac45`）第一轮三个提交（排版、卡片、复查）、第二轮三个提交
+`lm-tools-macos-overlay`（分支 `overlay-wip`，从 macos `15bcac45`）第一轮三个提交（排版、卡片、复查）、第二轮三个提交
 （E1 窄栏、F1–F3 识字分段连同复查、G1 同时 3 段）；2026-11-08 用户说并，变基到 macos `6449e5f6` 之后快进并回（全量 1987 过），
 没 push、没打包、没动版本号和更新日志（0.8.0 发版时写一条 fix）。待手测 HANDTEST「截图翻译盖回的小字」1–23。2026-11-10 用户报有序列表并成一行：「1.」后面没空格认不出记号、
 列表后面的正文并进最后一项，修了；同时修了单行的段先缩字（和旁边原字号的列表项大小不一）、1x 截图里按钮周围晕开一圈。
 截图页（SelectionView）改得多，`element-wip` 并回时要变基到这之后。
-**2026-11-08：截图识别元素（下一版）**（§10「截图识别元素」）：拍板 15 项「全部按推荐」；检出 `kitty-tools-macos-element`
+**2026-11-08：截图识别元素（下一版）**（§10「截图识别元素」）：拍板 15 项「全部按推荐」；检出 `lm-tools-macos-element`
 （分支 `element-wip`，从 macos `15bcac45`）两批各一个提交（第 1 批 `8e0ab3c1`），同日第二轮（往下钻、程序坞和菜单栏）一个提交，之后又改成默认关；11-08 用户说「都合并到 macos 并推送」，以合并提交并回 macos 并 push，没动版本号和更新日志，
 发版时 `WhatsNew.entries` 可挑「悬停时识别窗口里的元素」。待手测 HANDTEST「截图识别元素」。
 
-**2026-11-07：启动器脚本命令（0.8.0）**（§10「脚本命令」）：拍板 17 项「全部按推荐」；检出 `kitty-tools-macos-scripts`
+**2026-11-07：启动器脚本命令（0.8.0）**（§10「脚本命令」）：拍板 17 项「全部按推荐」；检出 `lm-tools-macos-scripts`
 （分支 `scripts-wip`，从 macos `29c2d080`）四批各一个提交，没 push、没打包、没动版本号和更新日志（0.8.0 发版时一起写，
 发版时 `WhatsNew.entries` 可挑「脚本命令」）。待手测 HANDTEST「启动器脚本命令」；并回 macos 等用户说。
 同日真机反馈 + 评审修正已并回本地 macos（`776554be`）；第二轮（给 AI 的写法说明、网址 / 深色图标、命令表我的在前、⌘K 管理、
@@ -4469,19 +4469,19 @@ PR #17 #20 都还开着，要回复 / 关闭等用户说）；README 和官网�
 2026-11-08 第三轮评审（三路独立审查 37 处 + 复查 5 处，四个提交）修完，待手测 47–57；对标后的第三轮拍板页用户「全部按推荐」，
 四批在 `scripts-wip` 做完（§10「脚本命令」第三轮对标，各批一个提交、各一次独立评审，评审修在单独的提交里），待手测 58–71。
 
-**2026-11-06：用户四条 + ⌘Tab 预览**（§10「用户四条 + ⌘Tab 预览」）：检出 `kitty-tools-macos-four`（分支 `four-wip`）；长截图大选区反复对不上、
+**2026-11-06：用户四条 + ⌘Tab 预览**（§10「用户四条 + ⌘Tab 预览」）：检出 `lm-tools-macos-four`（分支 `four-wip`）；长截图大选区反复对不上、
 程序坞预览悬停时间各一个提交，截图工具条快捷键、连按两下修饰键、⌘Tab 预览先出拍板页等用户回复；没 push、没打包。待手测 HANDTEST「用户四条（2026-11-06）」。
 
-**2026-11-05：翻译反馈四条**（§10「翻译反馈四条」）：词典排版、有道真人发音和卡片朗读、系统翻译和有道词典、三块面板拖边改大小；在 `translate-wip` 四批各一个提交，同日用户说「并回并打包」：已快进并回本地 macos（没 push），测试包 `build/Kitty Tools_0.7.1_翻译反馈_arm64.dmg`；待手测 HANDTEST「翻译反馈手测」。
+**2026-11-05：翻译反馈四条**（§10「翻译反馈四条」）：词典排版、有道真人发音和卡片朗读、系统翻译和有道词典、三块面板拖边改大小；在 `translate-wip` 四批各一个提交，同日用户说「并回并打包」：已快进并回本地 macos（没 push），测试包 `build/Lm Tools_0.7.1_翻译反馈_arm64.dmg`；待手测 HANDTEST「翻译反馈手测」。
 
 **2026-11-03：0.7.1 已发布**（tag `macos-v0.7.1`，latest；用户要求推送并发布，从 `d25494a2` 的干净检出打的包（带 DMG 版式），dSYM 在 `build/dsym-0.7.1/`；更新日志日期改成当天；发布说明照 0.7.0 的格式，「从旧版升级」写了中国大陆默认兜底搜索换百度、包变成 12.4 MB。真机回归清单和「第四轮体检手测（0.7.1）」1–78 都没走完，照旧待做）。
 
-**2026-10-30 – 11-01：第四轮体检（0.7.1）**：0.7.0 发布当天用户说「全局检查当前项目整体的所有功能是否还有可以打磨，优化，完善的地方」；本机取证（正式版连跑 4.4 h：footprint 162 MB / 峰值 296、平均 CPU 0.4%、无崩溃报告；编译 0 警告、lint 0）+ 六块只读审查报 96 条，合并成拍板页 https://claude.ai/artifact/7BPsniwYMM7cbvJmpYuCGw（67 项，用户「全部按推荐」；生成脚本、规格 `SPEC.md` 在主检出 `macos/build/research/checkup-4-2026-10-30/`）。在检出 `kitty-tools-macos-checkup4`（分支 `checkup4-wip`，从 `75099259`）里六批各一个提交：第 1 批 `17f7d0d0` 剪贴板与同步、第 2 批 `3b305931` 截图与录制、第 3 批 `402e476a` 翻译与启动器、第 4 批 `d54e1cf8` 便签、第 5 批 `1fde819a` 外壳 / 启动台 / 程序坞预览 / 状态屏（含修稳三条满载偶发的单测）、第 6 批（`26d697f6` 手测清单原样归档 + 本批：文案、真机回归清单、`MARKETING_VERSION` 0.7.1、更新日志、`roadmap.json` 加四项「以后」）。高风险的第 1、4 批各两名评审、第 2、5 批各一名；评审抓到并改掉的重要几处：安全删除用 ON 不用 FAST（FAST 不清长正文的溢出页）、改标注时马赛克「先删后写」会露明文、便签组字中被当空白删掉、导入时被「碰过」的旧文件盖掉新内容。拍板页里选了「做」的新功能 X1–X20 进 0.8.0，每项先出屏外截图；X21–X24 写进 `roadmap.json`。没 push、没并回 macos、没打包。待手测 `HANDTEST.md`「第四轮体检手测（0.7.1）」1–78。
+**2026-10-30 – 11-01：第四轮体检（0.7.1）**：0.7.0 发布当天用户说「全局检查当前项目整体的所有功能是否还有可以打磨，优化，完善的地方」；本机取证（正式版连跑 4.4 h：footprint 162 MB / 峰值 296、平均 CPU 0.4%、无崩溃报告；编译 0 警告、lint 0）+ 六块只读审查报 96 条，合并成拍板页 https://claude.ai/artifact/7BPsniwYMM7cbvJmpYuCGw（67 项，用户「全部按推荐」；生成脚本、规格 `SPEC.md` 在主检出 `macos/build/research/checkup-4-2026-10-30/`）。在检出 `lm-tools-macos-checkup4`（分支 `checkup4-wip`，从 `75099259`）里六批各一个提交：第 1 批 `17f7d0d0` 剪贴板与同步、第 2 批 `3b305931` 截图与录制、第 3 批 `402e476a` 翻译与启动器、第 4 批 `d54e1cf8` 便签、第 5 批 `1fde819a` 外壳 / 启动台 / 程序坞预览 / 状态屏（含修稳三条满载偶发的单测）、第 6 批（`26d697f6` 手测清单原样归档 + 本批：文案、真机回归清单、`MARKETING_VERSION` 0.7.1、更新日志、`roadmap.json` 加四项「以后」）。高风险的第 1、4 批各两名评审、第 2、5 批各一名；评审抓到并改掉的重要几处：安全删除用 ON 不用 FAST（FAST 不清长正文的溢出页）、改标注时马赛克「先删后写」会露明文、便签组字中被当空白删掉、导入时被「碰过」的旧文件盖掉新内容。拍板页里选了「做」的新功能 X1–X20 进 0.8.0，每项先出屏外截图；X21–X24 写进 `roadmap.json`。没 push、没并回 macos、没打包。待手测 `HANDTEST.md`「第四轮体检手测（0.7.1）」1–78。
 
-**2026-10-29：主界面（0.7.0）**（§10「主界面」）：拍板「全部按推荐」；在检出 `kitty-tools-macos-home`（分支 `home-wip`，从 main `605f41c8`）
+**2026-10-29：主界面（0.7.0）**（§10「主界面」）：拍板「全部按推荐」；在检出 `lm-tools-macos-home`（分支 `home-wip`，从 main `605f41c8`）
 做两批 + 收尾，各一个提交；待手测 HANDTEST「主界面手测」。Windows 那一半等 0.1.0 打完包（`windows/PLAN-v10.md`）。
 
-**2026-10-27–28：第三轮体检**：拍板页 https://claude.ai/artifact/WXzDXTWQDDmbesNDjnPrqr（33 项，用户「全部按推荐」；生成脚本和核实记录在主检出 `macos/build/research/checkup-3-2026-10-27/`）。在检出 `kitty-tools-macos-checkup`（分支 `checkup-wip`）里七批各一个提交：第 1 批 `e910f432` 同步、第 2 批 `e9a4e2a8` 截图历史与晾衣绳、第 3 批 `504e78a6` 外壳、第 4 批 `feb9d6d3` 翻译启动器启动台、第 5 批 `27304ba7` 便签（含拣进来的 `perf-wip` 两个提交 `e19c05c6`、`c6cac5d2`）、第 6 批 `03f47047` 同步提速、第 7 批本批（文档与更新日志：AGENTS「项目概述」压到一屏、原文挪到本节末尾；PLAN 再归档一次；changelog 0.7.0 补上老功能的修复、summary 补全）；中间夹着的 `694e8dcc`、`08d64efc`、`1ec2ca9a` 是 main 上截图历史 / 晾衣绳的提交，不属于体检。第 1–4 批已在 origin/main（`1ec2ca9a`），第 5、6 批和本批没 push；没打包、没发布；待手测 `HANDTEST.md`「第三轮体检手测」1–48（48 是第 7 批补的 B10 第三条）。P7（约 50 MB 的 ColorSync CMYK / Lab 查找表）查明机理、没定位到触发代码、没改，下一步用 MallocStackLogging 取分配栈；B10 三条只写了手测（39、40、48，先确认再修）。`perf-wip` 分支的内容已拣进来，分支可以删了，留给用户决定。
+**2026-10-27–28：第三轮体检**：拍板页 https://claude.ai/artifact/WXzDXTWQDDmbesNDjnPrqr（33 项，用户「全部按推荐」；生成脚本和核实记录在主检出 `macos/build/research/checkup-3-2026-10-27/`）。在检出 `lm-tools-macos-checkup`（分支 `checkup-wip`）里七批各一个提交：第 1 批 `e910f432` 同步、第 2 批 `e9a4e2a8` 截图历史与晾衣绳、第 3 批 `504e78a6` 外壳、第 4 批 `feb9d6d3` 翻译启动器启动台、第 5 批 `27304ba7` 便签（含拣进来的 `perf-wip` 两个提交 `e19c05c6`、`c6cac5d2`）、第 6 批 `03f47047` 同步提速、第 7 批本批（文档与更新日志：AGENTS「项目概述」压到一屏、原文挪到本节末尾；PLAN 再归档一次；changelog 0.7.0 补上老功能的修复、summary 补全）；中间夹着的 `694e8dcc`、`08d64efc`、`1ec2ca9a` 是 main 上截图历史 / 晾衣绳的提交，不属于体检。第 1–4 批已在 origin/main（`1ec2ca9a`），第 5、6 批和本批没 push；没打包、没发布；待手测 `HANDTEST.md`「第三轮体检手测」1–48（48 是第 7 批补的 B10 第三条）。P7（约 50 MB 的 ColorSync CMYK / Lab 查找表）查明机理、没定位到触发代码、没改，下一步用 MallocStackLogging 取分配栈；B10 三条只写了手测（39、40、48，先确认再修）。`perf-wip` 分支的内容已拣进来，分支可以删了，留给用户决定。
 
 **2026-10-26：晾衣绳（第十族，0.7.0）**（§10「晾衣绳」）：拍板「全部按推荐」；四批在从 main 切出来的
 `claude/clothesline-110f0a` 工作树上做完（`758ba482` / `56a5c487` / `21055d34` + 收尾），**没 push、没并回 main、
@@ -4514,17 +4514,17 @@ PR #17 #20 都还开着，要回复 / 关闭等用户说）；README 和官网�
 
 > 2026-10-28（第三轮体检第 7 批）从 AGENTS.md「## 项目概述」原样挪来，一个字没改，之后不再更新；AGENTS 里现在只留一屏的概述。
 
-**kitty-tools 原生 macOS 版**：用 Swift 6 + SwiftUI / AppKit 重写的纯原生菜单栏工具，替代 Tauri 版的 macOS 端。基本自用：只支持 Apple 芯片（arm64），最低 macOS 15.0。
+**lm-tools 原生 macOS 版**：用 Swift 6 + SwiftUI / AppKit 重写的纯原生菜单栏工具，替代 Tauri 版的 macOS 端。基本自用：只支持 Apple 芯片（arm64），最低 macOS 15.0。
 
-- **功能**：剪贴板历史、翻译（划词 / 输入 / 复制即译 / 截图翻译，全部翻译服务）、启动器（`Launcher/`，⌥Space 的搜索框）、启动台（`Launchpad/`，第八族，0.6.0，复刻 macOS 15 的全屏图标网格，只在 macOS 26 起出现：分页、搜索、拖动排序、文件夹、抖动删 App、触控板捏合、触发角、导入系统旧布局）、截图（`Screenshot/`：框选、标注、识字、钉图、长截图，长图拼完还能标注（整屏遮罩，同截图那套工具栏）；截图历史把截图 / 长截图 / 录制都收在一处、能回头接着改标注，2026-10-26）；**晾衣绳**（`Screenshot/Clothesline*.swift`，第十族，0.7.0，2026-10-26：截完图挂到屏幕顶上一根绳子上，鼠标停到菜单栏那一条上它就滑下来，和右下角的常驻缩略图二选一；绳子是真的物理（verlet 质点，`ClotheslineRope.swift`），挂上去、摇摆、取下都是它带的；挂的就是截图历史里的那几条，规矩在 `mac-overlay-panel` §14、长相在 `mac-whisker/capture.md`，PLAN §10「晾衣绳」、手测 `HANDTEST.md`「晾衣绳手测」1–22）、录屏与录音（`Screenshot/ScreenRecorder.swift`、`AudioRecorder.swift`）都已做完。程序坞预览（`DockPreview/`，第九族，0.7.0，2026-10-22 立项：鼠标停在程序坞的 App 图标上弹出它所有窗口的缩略图，点一张切过去；拍板页 `macos/build/research/dock-preview-2026-10-22/decisions.html` 全部按推荐，主会话在 `kitty-tools-macos-dock`（分支 `dock-wip`）分批做，第 1–3 批（底层、面板和设置页、内存和规则）和手测反馈做完，2026-10-24 随 0.7.0 并进 main、没发布，规矩在 `mac-dock-preview` + `mac-whisker/dock-preview.md`，PLAN §10「程序坞预览」）。状态屏（`StatusScreen/`：一键把所有屏幕盖上告示、拦住键盘鼠标，状态可自定义；2026-10-10 立项，0.4.0，代码已做完、待真机手测，PLAN §10「状态屏」；告示上的图标是 Microsoft Fluent Emoji 的动画表情，MIT，素材随包）。每个功能都能在 设置 › 通用 › 功能 里整个关掉（2026-10-22，`Shell/Feature.swift`，PLAN §10「功能开关」）。
+- **功能**：剪贴板历史、翻译（划词 / 输入 / 复制即译 / 截图翻译，全部翻译服务）、启动器（`Launcher/`，⌥Space 的搜索框）、启动台（`Launchpad/`，第八族，0.6.0，复刻 macOS 15 的全屏图标网格，只在 macOS 26 起出现：分页、搜索、拖动排序、文件夹、抖动删 App、触控板捏合、触发角、导入系统旧布局）、截图（`Screenshot/`：框选、标注、识字、钉图、长截图，长图拼完还能标注（整屏遮罩，同截图那套工具栏）；截图历史把截图 / 长截图 / 录制都收在一处、能回头接着改标注，2026-10-26）；**晾衣绳**（`Screenshot/Clothesline*.swift`，第十族，0.7.0，2026-10-26：截完图挂到屏幕顶上一根绳子上，鼠标停到菜单栏那一条上它就滑下来，和右下角的常驻缩略图二选一；绳子是真的物理（verlet 质点，`ClotheslineRope.swift`），挂上去、摇摆、取下都是它带的；挂的就是截图历史里的那几条，规矩在 `mac-overlay-panel` §14、长相在 `mac-whisker/capture.md`，PLAN §10「晾衣绳」、手测 `HANDTEST.md`「晾衣绳手测」1–22）、录屏与录音（`Screenshot/ScreenRecorder.swift`、`AudioRecorder.swift`）都已做完。程序坞预览（`DockPreview/`，第九族，0.7.0，2026-10-22 立项：鼠标停在程序坞的 App 图标上弹出它所有窗口的缩略图，点一张切过去；拍板页 `macos/build/research/dock-preview-2026-10-22/decisions.html` 全部按推荐，主会话在 `lm-tools-macos-dock`（分支 `dock-wip`）分批做，第 1–3 批（底层、面板和设置页、内存和规则）和手测反馈做完，2026-10-24 随 0.7.0 并进 main、没发布，规矩在 `mac-dock-preview` + `mac-whisker/dock-preview.md`，PLAN §10「程序坞预览」）。状态屏（`StatusScreen/`：一键把所有屏幕盖上告示、拦住键盘鼠标，状态可自定义；2026-10-10 立项，0.4.0，代码已做完、待真机手测，PLAN §10「状态屏」；告示上的图标是 Microsoft Fluent Emoji 的动画表情，MIT，素材随包）。每个功能都能在 设置 › 通用 › 功能 里整个关掉（2026-10-22，`Shell/Feature.swift`，PLAN §10「功能开关」）。
 - **版本**：已发布 0.1.0、0.2.0、0.3.0（录屏录音）、0.3.1（第二轮体检）、0.3.2（设置的导出与导入、每天自动备份、启动器 port、长列表性能和常驻内存）、0.4.0（状态屏和全 App 的视觉对齐）、0.5.0（2026-10-19；便签）、0.6.0（latest，2026-10-24；启动台、功能开关、便签的四个新功能和同步。这几版都是用户要求发布的，真机手测都还没走完，`macos/HANDTEST.md`「状态屏手测」「视觉对齐手测」「便签手测」「启动台手测」「功能开关手测」照旧待做）。**便签**（屏幕边缘的便签，第七族，0.5.0）2026-10-12 立项、2026-10-18 八批全部做完，2026-10-19 随 0.5.0 发布：⌥N 快速记一条、全部便签窗口（便签墙 / 列表）、屏幕边缘那叠、浮动便签；正文是纯文本 + Markdown 显示样式、任务五种状态、文字颜色、行内图片、查找和撤销，能整个或单条导出成 Markdown 再导回，和剪贴板 / 启动器 / 划词翻译打通；便签有单独的库和每日备份、删除留 30 天。代码在 `Notes/`（39 个文件，§4 文件表），拍板和每批摘要看 PLAN §10「便签」（详细记录在 `docs/archive/PLAN-notes.md`），规矩在 mac-overlay-panel §3 §5 §12、mac-whisker-notes、mac-translate §5、mac-clipboard §1；手测 `HANDTEST.md`「便签手测」1–264，发版前先走冒烟清单「便签」15 步（用户试过几轮、报的问题都修了，清单还没逐条打勾）。**启动台**（第八族，0.6.0）2026-10-18 立项，四批、两轮审查和六轮真机反馈都做完，2026-10-19（0.5.0 发布后）并进 main，2026-10-24 随 0.6.0 发布：拍板和做法在 PLAN §10「启动台」，代码在 `Launchpad/`，规矩在 `mac-launchpad` + `mac-whisker/launchpad.md`，手测在 `macos/HANDTEST.md`「启动台手测」1–66（真机都还没走）。**0.7.0**（程序坞预览，第九族；全局同步：设置、快捷键、片段和收藏、生词本、网页搜索、翻译服务、状态屏的状态、启动器收藏都能在几台 Mac 之间同步）2026-10-24 从 `sync-wip` 并进 main、`MARKETING_VERSION` 升到 0.7.0，没发布（2026-10-26 又加了刘海岛交互：提示能悬停展开、带按钮，点刘海 / 快捷键能叫出最近的提示和快捷动作，PLAN §10「刘海岛交互」，手测 `HANDTEST.md`「刘海岛交互手测」1–23）：全局同步的拍板和每批摘要在 PLAN §10「全局同步」，手测 `HANDTEST.md`「全局同步手测」1–18、「程序坞预览手测」。哪些待手测、下一步做什么看 PLAN §12「现状」；手测条目和发版冒烟清单在 `macos/HANDTEST.md`；里程碑 M7–M13、已拍板的 D1–D5 与不迁清单见 PLAN §10。
-- Bundle ID `com.yy.kitty-tools.native`（Debug `com.yy.kitty-tools.native.dev`），不再改（改了会丢偏好、钥匙串和授权）；产品名 / .app 名 `Kitty Tools`（Debug `Kitty Tools Dev`，2026-09-26 起，之前叫 Kitty Tools Native）。和 Tauri 旧版同名：安装前先删掉 /Applications 里旧版的 `Kitty Tools.app`。
+- Bundle ID `com.xiaoyi.lm-tools`（Debug `com.xiaoyi.lm-tools.dev`），不再改（改了会丢偏好、钥匙串和授权）；产品名 / .app 名 `Lm Tools`（Debug `Lm Tools Dev`，2026-09-26 起，之前叫 Lm Tools Native）。和 Tauri 旧版同名：安装前先删掉 /Applications 里旧版的 `Lm Tools.app`。
 - **规格**：各 `mac-*` 规则（界面与动效按 `mac-whisker`）+ 对标产品（启动器 Alfred / Raycast、翻译 Bob、截图 iShot / CleanShot、录屏 CleanShot / ⌘⇧5、录音 QuickTime / iShot、剪贴板 Paste）。`macos/PLAN.md` 只留仍有效的：§2 技术栈白名单、§4 架构与文件表、§8 打包、§10 约束与已拍板决定、§11 旧逻辑问题与语言规则、§12 现状与下一步；迁移期历史（§5 的 Tauri 映射、§6 数据迁移等）和已完成批次的实现记录原样归档在 `macos/docs/archive/`（PLAN 原位置写了去处）。
 - **Windows 原生版**在 `windows/`（C# + WinUI 3，2026-10-23 立项，第一版剪贴板 / 翻译 / 启动器 / 截图，用户的 agent 分批实现、Claude 审查）：规矩和方案在 `windows/AGENTS.md`、`windows/PLAN.md`。本文件其余部分和 `.claude/` 里的规则只管 `macos/`；Windows 的提交写成 `<type>(win): …`，release 不标 latest。
 
-**发布**：`macos/build-dmg.sh` 出 arm64 DMG 和 `_arm64.zip` → 本仓库 github.com/YyAdnBug/kitty-tools 发**正式 release、标 latest**（App 内更新读 `releases/latest`），两个文件都附上，tag `macos-v<版本>` 打在 `main`；**发布前须经用户确认**。细节见 §8.5、`build-dmg.sh` 头部注释和 AGENTS.md「开发约定」。
+**发布**：`macos/build-dmg.sh` 出 arm64 DMG 和 `_arm64.zip` → 本仓库 github.com/xiaoyi0523/Lm-Tools 发**正式 release、标 latest**（App 内更新读 `releases/latest`），两个文件都附上，tag `macos-v<版本>` 打在 `main`；**发布前须经用户确认**。细节见 §8.5、`build-dmg.sh` 头部注释和 AGENTS.md「开发约定」。
 
-**接手须知**：先读 `AGENTS.md`、`.claude/rules/mac-native.md`，改哪块读哪块的技能（mac-overlay-panel / mac-clipboard / mac-translate；界面先读 mac-whisker 核心，再读那个界面的 `mac-whisker/<界面>.md`）。界面改动用 SnapshotProbeTests 屏幕外渲染自检，**不要**为截图弹出浮层（会抢用户键盘）；按需开关（默认都不跑；用法在 AGENTS.md「常用命令」和各测试文件头）：联网冒烟 `TEST_RUNNER_KITTY_LIVE_TRANSLATE=1`、链接预览 `TEST_RUNNER_KITTY_LIVE_LINK=1`、文件搜索 `TEST_RUNNER_KITTY_LIVE_FILES=1`、菜单开着时热键 `TEST_RUNNER_KITTY_LIVE_HOTKEY=1`、应用内更新整条链路 `TEST_RUNNER_KITTY_UPDATE_ZIP=<zip 路径>`、截图自检 `TEST_RUNNER_KITTY_SNAPSHOT_DIR=<目录>`、录屏 / 录音实录 `TEST_RUNNER_KITTY_LIVE_RECORD_DIR=<目录>`、内存探针 `TEST_RUNNER_KITTY_MEMORY_PROBE_DIR=<目录>`。用户要求：只兼容 macOS、不照搬 Tauri 实现、样式与交互可按 macOS 习惯重新设计、照搬行为前先核对旧逻辑有没有 bug（记入 §11）。
+**接手须知**：先读 `AGENTS.md`、`.claude/rules/mac-native.md`，改哪块读哪块的技能（mac-overlay-panel / mac-clipboard / mac-translate；界面先读 mac-whisker 核心，再读那个界面的 `mac-whisker/<界面>.md`）。界面改动用 SnapshotProbeTests 屏幕外渲染自检，**不要**为截图弹出浮层（会抢用户键盘）；按需开关（默认都不跑；用法在 AGENTS.md「常用命令」和各测试文件头）：联网冒烟 `TEST_RUNNER_LM_LIVE_TRANSLATE=1`、链接预览 `TEST_RUNNER_LM_LIVE_LINK=1`、文件搜索 `TEST_RUNNER_LM_LIVE_FILES=1`、菜单开着时热键 `TEST_RUNNER_LM_LIVE_HOTKEY=1`、应用内更新整条链路 `TEST_RUNNER_LM_UPDATE_ZIP=<zip 路径>`、截图自检 `TEST_RUNNER_LM_SNAPSHOT_DIR=<目录>`、录屏 / 录音实录 `TEST_RUNNER_LM_LIVE_RECORD_DIR=<目录>`、内存探针 `TEST_RUNNER_LM_MEMORY_PROBE_DIR=<目录>`。用户要求：只兼容 macOS、不照搬 Tauri 实现、样式与交互可按 macOS 习惯重新设计、照搬行为前先核对旧逻辑有没有 bug（记入 §11）。
 
 ## 11. 实现原则与旧逻辑问题
 
@@ -4603,7 +4603,7 @@ PR #17 #20 都还开着，要回复 / 关闭等用户说）；README 和官网�
 | 55 | `config.rs:315-317` | 输入翻译默认 ⌘⇧I，别的默认键都是单 ⌥；⌘⇧ 组合常被各 App 占用 | 默认 ⌥T，只影响没改过的人（体检 A15） |
 | 56 | `app_update.rs:177-227`、`WhatsNewDialog` | 更新后第一次启动自动弹设置窗（切 .regular、抢前台，开机由登录项拉起时也弹） | 刘海岛「已更新到 x」+ 摘要，不开窗（体检 A29） |
 | 57 | `clipboard/suppress.rs`、`paste.rs:33-41` | 自家写剪贴板一律抑制，复制的译文、计算结果在剪贴板历史里找不到 | 本 App 生成的新文字经 `Paster.write(string:record: true)` 记进历史，历史里取出的、划词还原、面板里的色值块不记（体检 A30，mac-native §5） |
-| 58 | `tray.rs:522`、`SettingsGeneralTab/index.tsx:46` | 托盘「退出」、页头「开机自启」 | 「退出 Kitty Tools」、「登录时打开」（同系统设置的叫法，体检 B50 / B51） |
+| 58 | `tray.rs:522`、`SettingsGeneralTab/index.tsx:46` | 托盘「退出」、页头「开机自启」 | 「退出 Lm Tools」、「登录时打开」（同系统设置的叫法，体检 B50 / B51） |
 | 59 | `useClipboard.ts` favorited + snippet + groupId、`ClipboardGroupManageDialog`、`clipboard-groups-db.ts:13,33` | 收藏 / 片段 / 分组三套保留并存；删分组只解除归属，组里的旧条目随后被天数上限静默删光；管理分组铅笔 + 垃圾桶 + 兼用输入框、按创建时间排、名字悄悄截到 24 字 | 分组并进收藏（命名收藏夹，归进去就是收藏），删收藏夹条目留在收藏、可 ⌘Z；键盘列表管理、拖动排序存 `position`；超过 24 字拦住不截断；取消收藏后超期的先提示、收起面板才清（体检 A1） |
 | 60 | `clipboard-delete.tsx:10` | 撤销删除只有 5 秒、只能撤一层；中途弹别的提示后 ⌘Z 又一直有效；退出时不提交；待删期间再复制会多出一条 | 撤销栈，⌘Z 连撤，面板收起 / 退出时才提交；再复制同内容拿回原条目（体检 A2） |
 | 61 | `useClipboard.ts:784-791,1011-1014`、`clipboard-item-note.ts` | 备注只给收藏 / 片段，取消收藏清备注；对话框说「Enter 保存，Shift+Enter 换行」 | 所有条目能写，取消收藏不清，单行 ↩ 保存（体检 A3） |

@@ -18,11 +18,11 @@
 | D 深度 | 长截图 HUD 与边框动效、标注渲染升级、链接富预览、⌘Y 放大预览、设置侧栏 + 搜索 + 实时预览 + 引导、菜单栏 `NSStatusItem` 动画、CleanShot 式常驻缩略图、Spotlight 挤压入场实验、macOS 26 玻璃 + `.icon` | 进行中：长截图 HUD 与边框、标注渲染升级、链接富预览、⌘Y 放大预览、设置（侧栏 + 搜索 + 页头 + 控件分工 + 权限动效 + 实时预览 + 关于品牌页 + 欢迎引导，含 C 阶段的设置部分）、菜单栏 `NSStatusItem` 动效、CleanShot 式常驻缩略图、Spotlight 挤压入场实验（启动器可选）已完成（待手测）；macOS 26 玻璃分支 2026-09-29 第 11 批代码完成（只保证编译、15 上逐像素不变，待 26 实测，§12「macOS 26 手测」）；剩 `.icon`（等测试机） |
 
 **交接（2026-09-26，新会话从这里接着做）**
-- D 阶段除「macOS 26 玻璃 + `.icon`」（等 26 测试机）外全部做完并推送：标注渲染升级、链接富预览、⌘Y 放大预览、设置重做（连同 C 阶段的设置部分）、菜单栏 `NSStatusItem` 动效、CleanShot 式常驻缩略图、启动器挤压入场（实验）；C 阶段的 DMG 背景也做了。第一轮对抗式审查（标注 / 链接预览 / ⌘Y）确认的问题已修（`b175e80`）；第二轮（设置 / 菜单栏 / 常驻缩略图）确认的 16 条也已修（换页丢导入状态和 sheet、搜索词残留、减弱动态效果、预览卡死按钮、缩略图位置 / 钉长图 / 双击开临时文件 / 静止光标不悬停 / 小卡按钮重叠 / 拷贝冲掉「已保存」、菜单栏在角标出现时才弹等）。单测 107 个全过（另有 `TEST_RUNNER_KITTY_LIVE_LINK=1` 联网冒烟），lint 无输出。
+- D 阶段除「macOS 26 玻璃 + `.icon`」（等 26 测试机）外全部做完并推送：标注渲染升级、链接富预览、⌘Y 放大预览、设置重做（连同 C 阶段的设置部分）、菜单栏 `NSStatusItem` 动效、CleanShot 式常驻缩略图、启动器挤压入场（实验）；C 阶段的 DMG 背景也做了。第一轮对抗式审查（标注 / 链接预览 / ⌘Y）确认的问题已修（`b175e80`）；第二轮（设置 / 菜单栏 / 常驻缩略图）确认的 16 条也已修（换页丢导入状态和 sheet、搜索词残留、减弱动态效果、预览卡死按钮、缩略图位置 / 钉长图 / 双击开临时文件 / 静止光标不悬停 / 小卡按钮重叠 / 拷贝冲掉「已保存」、菜单栏在角标出现时才弹等）。单测 107 个全过（另有 `TEST_RUNNER_LM_LIVE_LINK=1` 联网冒烟），lint 无输出。
 - 各项的手测清单在 §12「待用户手测」里（标注外观 7–8、链接预览、⌘Y、设置、菜单栏、常驻缩略图、挤压入场）。
-- C 阶段已全部完成（2026-09-26）：原创角色「探头」（方案页 https://claude.ai/artifact/QmFQcLjNPvgaN5xWiYtDNL ，用户在四个方向里选了 B：小黑猫扒在奶油色剪贴板卡片边上、低头看卡片），App 图标 10 张（16 / 32 px 手调）和菜单栏模板图 `StatusIcon` 都由 `macos/brand-icons.swift` 用 CoreGraphics 生成，替换了 Hello Kitty 和 cat 符号；关于页、引导、设置侧栏读的是 App 图标，自动跟着换。macOS 26 的 `.icon`（深色 / 着色版）等测试机。
+- C 阶段已全部完成（2026-09-26）：原创角色「探头」（方案页 https://claude.ai/artifact/QmFQcLjNPvgaN5xWiYtDNL ，用户在四个方向里选了 B：小黑猫扒在奶油色剪贴板卡片边上、低头看卡片），App 图标 10 张（16 / 32 px 手调）和菜单栏模板图 `StatusIcon` 都由 `macos/brand-icons.swift` 用 CoreGraphics 生成，替换了 Hello Lm 和 cat 符号；关于页、引导、设置侧栏读的是 App 图标，自动跟着换。macOS 26 的 `.icon`（深色 / 着色版）等测试机。
 - 验证手段：界面用 `SnapshotProbeTests`；窗口动画用不抢键盘的 scratch 程序实测（本轮用它确认了：窗口帧动画冲不过头且会忽略时长、`QLPreviewPanel` 不是 nonactivating、`isARepeat` 问鼠标事件会抛异常、主线程上逐字节 await `AsyncBytes` 每字节约 5 µs）。
-- 打包：`macos/build-dmg.sh`（访达摆位要控制访达的权限，第一次跑会问；`DMG_LAYOUT=0` 跳过）。测试包 `macos/build/Kitty Tools Native_0.1.0_arm64.dmg`（`cfe5d65`，含 D 阶段全部、两轮审查修复、D4 查词、M13 文件搜索、截图框选整边拖动 / 10 种标注 / 周边换品牌粉，以及新的角色图标「探头」；从干净的 HEAD 临时 worktree 用 `DMG_LAYOUT=0` 打的，不含工作区里别的会话没提交的改动，没有背景摆位）。
+- 打包：`macos/build-dmg.sh`（访达摆位要控制访达的权限，第一次跑会问；`DMG_LAYOUT=0` 跳过）。测试包 `macos/build/Lm Tools Native_0.1.0_arm64.dmg`（`cfe5d65`，含 D 阶段全部、两轮审查修复、D4 查词、M13 文件搜索、截图框选整边拖动 / 10 种标注 / 周边换品牌粉，以及新的角色图标「探头」；从干净的 HEAD 临时 worktree 用 `DMG_LAYOUT=0` 打的，不含工作区里别的会话没提交的改动，没有背景摆位）。
 
 ## 12. 进度与交接（2026-09-24，新会话从这里接着做）
 
@@ -56,6 +56,6 @@
 
 （「待用户手测」一段——各批手测清单，原第 1050–1493 行——已挪到 `macos/HANDTEST.md`「各批手测」，条目和编号不变。）
 
-**发布**（2026-09-29 改；0.1.0 已于 2026-09-27 发布，tag `macos-v0.1.0`）：`macos/build-dmg.sh` 出 arm64 DMG 和 `_arm64.zip` → 本仓库 github.com/YyAdnBug/kitty-tools 发**正式 release、标 latest**（App 内更新读 `releases/latest`；不碰 Tauri 版的仓库，不跑 `pnpm release:verify`），两个文件都附上，**发布前须经用户确认**；tag `macos-v<版本>` 打在 `main`。下一版 0.2.0：`MARKETING_VERSION` 和 changelog.json 的 0.2.0 条目（系统命令 + 体检 7 批）已写好，发布前按体检手测结果核对这一条；0.1.0 条目是当时发布的内容，不改。
+**发布**（2026-09-29 改；0.1.0 已于 2026-09-27 发布，tag `macos-v0.1.0`）：`macos/build-dmg.sh` 出 arm64 DMG 和 `_arm64.zip` → 本仓库 github.com/xiaoyi0523/Lm-Tools 发**正式 release、标 latest**（App 内更新读 `releases/latest`；不碰 Tauri 版的仓库，不跑 `pnpm release:verify`），两个文件都附上，**发布前须经用户确认**；tag `macos-v<版本>` 打在 `main`。下一版 0.2.0：`MARKETING_VERSION` 和 changelog.json 的 0.2.0 条目（系统命令 + 体检 7 批）已写好，发布前按体检手测结果核对这一条；0.1.0 条目是当时发布的内容，不改。
 
-**接手须知**：先读 `AGENTS.md`、`.cursor/rules/mac-native.mdc`，改哪块读哪块的技能（mac-overlay-panel / mac-clipboard / mac-translate）。界面改动用 SnapshotProbeTests 屏幕外渲染自检，**不要**为截图弹出浮层（会抢用户键盘）；按需开关（默认都不跑）：联网冒烟 `TEST_RUNNER_KITTY_LIVE_TRANSLATE=1`、链接预览 `TEST_RUNNER_KITTY_LIVE_LINK=1`、文件搜索 `TEST_RUNNER_KITTY_LIVE_FILES=1`、菜单开着时热键 `TEST_RUNNER_KITTY_LIVE_HOTKEY=1`、应用内更新整条链路 `TEST_RUNNER_KITTY_UPDATE_ZIP=<zip 路径>`、截图自检 `TEST_RUNNER_KITTY_SNAPSHOT_DIR=<目录>`（~~真实旧库演练 `TEST_RUNNER_KITTY_LEGACY_DRY_RUN=1`~~，旧版导入 2026-09-26 已删）。用户要求：只兼容 macOS、不照搬 Tauri 实现、样式与交互可按 macOS 习惯重新设计、照搬行为前先核对旧逻辑有没有 bug（记入 §11）。
+**接手须知**：先读 `AGENTS.md`、`.cursor/rules/mac-native.mdc`，改哪块读哪块的技能（mac-overlay-panel / mac-clipboard / mac-translate）。界面改动用 SnapshotProbeTests 屏幕外渲染自检，**不要**为截图弹出浮层（会抢用户键盘）；按需开关（默认都不跑）：联网冒烟 `TEST_RUNNER_LM_LIVE_TRANSLATE=1`、链接预览 `TEST_RUNNER_LM_LIVE_LINK=1`、文件搜索 `TEST_RUNNER_LM_LIVE_FILES=1`、菜单开着时热键 `TEST_RUNNER_LM_LIVE_HOTKEY=1`、应用内更新整条链路 `TEST_RUNNER_LM_UPDATE_ZIP=<zip 路径>`、截图自检 `TEST_RUNNER_LM_SNAPSHOT_DIR=<目录>`（~~真实旧库演练 `TEST_RUNNER_LM_LEGACY_DRY_RUN=1`~~，旧版导入 2026-09-26 已删）。用户要求：只兼容 macOS、不照搬 Tauri 实现、样式与交互可按 macOS 习惯重新设计、照搬行为前先核对旧逻辑有没有 bug（记入 §11）。

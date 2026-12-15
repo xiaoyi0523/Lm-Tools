@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="macos/KittyTools/Resources/Assets.xcassets/AppIcon.appiconset/icon_256x256@2x.png" width="128" alt="Kitty Tools 图标">
+  <img src="macos/LmTools/Resources/Assets.xcassets/AppIcon.appiconset/icon_256x256@2x.png" width="128" alt="Lm Tools 图标">
 </p>
 
-<h1 align="center">Kitty Tools</h1>
+<h1 align="center">Lm Tools</h1>
 
 <p align="center">
   纯原生的 macOS 菜单栏效率工具：剪贴板历史 · 启动器 · 翻译 · 截图 · 录屏录音 · 便签 · 启动台 · 状态屏 · 程序坞预览
@@ -13,14 +13,14 @@
   <img src="https://img.shields.io/badge/Apple%20Silicon-arm64-555" alt="Apple Silicon">
   <img src="https://img.shields.io/badge/Swift-6.2-F05138?logo=swift&logoColor=white" alt="Swift 6.2">
   <img src="https://img.shields.io/badge/%E7%AC%AC%E4%B8%89%E6%96%B9%E4%BE%9D%E8%B5%96-0-E8577A" alt="零第三方依赖">
-  <a href="https://github.com/YyAdnBug/kitty-tools/releases/latest"><img src="https://img.shields.io/github/v/release/YyAdnBug/kitty-tools?display_name=release&label=%E4%B8%8B%E8%BD%BD" alt="下载最新版"></a>
+  <a href="https://github.com/xiaoyi0523/Lm-Tools/releases/latest"><img src="https://img.shields.io/github/v/release/xiaoyi0523/Lm-Tools?display_name=release&label=%E4%B8%8B%E8%BD%BD" alt="下载最新版"></a>
 </p>
 
 <p align="center">
   <img src="docs/images/welcome.png" width="580" alt="欢迎引导：全部功能一览">
 </p>
 
-Kitty Tools 用 Swift 6 + SwiftUI / AppKit 写成，常驻菜单栏、不占程序坞。九个功能都用全局快捷键（或菜单栏、启动器）呼出，弹出时不抢前台 App 的焦点，选好内容能直接粘贴回原来的 App；用不上的功能可以在设置里整个关掉。识字、语种检测和敏感内容识别都在本机完成，密钥存在系统钥匙串里。提示从屏幕顶部的刘海冒出来，设置和数据每天自动备份、能在几台 Mac 之间同步。支持浅色 / 深色外观，强调色可以自选，新版本在 App 内一键更新。
+Lm Tools 用 Swift 6 + SwiftUI / AppKit 写成，常驻菜单栏、不占程序坞。九个功能都用全局快捷键（或菜单栏、启动器）呼出，弹出时不抢前台 App 的焦点，选好内容能直接粘贴回原来的 App；用不上的功能可以在设置里整个关掉。识字、语种检测和敏感内容识别都在本机完成，密钥存在系统钥匙串里。提示从屏幕顶部的刘海冒出来，设置和数据每天自动备份、能在几台 Mac 之间同步。支持浅色 / 深色外观，强调色可以自选，新版本在 App 内一键更新。
 
 > 个人项目，持续更新中。只支持 Apple 芯片、macOS 15 及以上。
 
@@ -174,11 +174,11 @@ Kitty Tools 用 Swift 6 + SwiftUI / AppKit 写成，常驻菜单栏、不占程�
 
 ## 安装
 
-1. 从 [Releases](https://github.com/YyAdnBug/kitty-tools/releases/latest) 下载 `Kitty.Tools_x.y.z_arm64.dmg`（`_arm64.zip` 是 App 内更新用的，不用手动下载），或按下面的步骤自己打包。
-2. 把 `Kitty Tools.app` 拖进「应用程序」。
+1. 从 [Releases](https://github.com/xiaoyi0523/Lm-Tools/releases/latest) 下载 `Lm.Tools_x.y.z_arm64.dmg`（`_arm64.zip` 是 App 内更新用的，不用手动下载），或按下面的步骤自己打包。
+2. 把 `Lm Tools.app` 拖进「应用程序」。
 3. App 使用 Apple Development 签名、没有公证，第一次打开会被系统拦下（提示「未打开」，不是「已损坏」）：到「系统设置 › 隐私与安全」里点「仍要打开」。也可以在终端执行：
    ```bash
-   xattr -dr com.apple.quarantine "/Applications/Kitty Tools.app"
+   xattr -dr com.apple.quarantine "/Applications/Lm Tools.app"
    ```
 4. 按首次启动的欢迎引导授权：
    - **辅助功能**：粘贴回原 App、划词翻译、替换原文、长截图自动滚动、录屏显示按键、程序坞预览
@@ -196,9 +196,9 @@ Kitty Tools 用 Swift 6 + SwiftUI / AppKit 写成，常驻菜单栏、不占程�
 需要 Xcode 26.3 及以上和 Apple 芯片的 Mac，没有任何第三方依赖。
 
 ```bash
-git clone https://github.com/YyAdnBug/kitty-tools.git
-cd kitty-tools
-xcodebuild -project macos/KittyTools.xcodeproj -scheme KittyTools build
+git clone https://github.com/xiaoyi0523/Lm-Tools.git
+cd lm-tools
+xcodebuild -project macos/LmTools.xcodeproj -scheme LmTools build
 ```
 
 - **签名**：`macos/Config/Base.xcconfig` 里的 `DEVELOPMENT_TEAM` 改成你自己的 Team ID。
@@ -207,19 +207,19 @@ xcodebuild -project macos/KittyTools.xcodeproj -scheme KittyTools build
 
 ```bash
 # 单元测试
-xcodebuild -project macos/KittyTools.xcodeproj -scheme KittyTools test
+xcodebuild -project macos/LmTools.xcodeproj -scheme LmTools test
 
 # 界面截图自检：屏幕外渲染各界面（含深色）为 PNG，本 README 的截图就来自这里
-TEST_RUNNER_KITTY_SNAPSHOT_DIR=/tmp/kitty-shots xcodebuild -project macos/KittyTools.xcodeproj -scheme KittyTools \
-  test -only-testing:KittyToolsTests/SnapshotProbeTests
+TEST_RUNNER_LM_SNAPSHOT_DIR=/tmp/lm-shots xcodebuild -project macos/LmTools.xcodeproj -scheme LmTools \
+  test -only-testing:LmToolsTests/SnapshotProbeTests
 ```
 
 ## 项目结构
 
 ```
 macos/
-├── KittyTools/          # App/ Shell/ Storage/ Clipboard/ Launcher/ Launchpad/ Translate/ Screenshot/ StatusScreen/ Notes/ DockPreview/ Settings/ Resources/
-├── KittyToolsTests/     # 单元测试与界面截图自检（Swift Testing）
+├── LmTools/          # App/ Shell/ Storage/ Clipboard/ Launcher/ Launchpad/ Translate/ Screenshot/ StatusScreen/ Notes/ DockPreview/ Settings/ Resources/
+├── LmToolsTests/     # 单元测试与界面截图自检（Swift Testing）
 ├── Config/              # xcconfig 构建设置、Info.plist
 ├── build-dmg.sh         # 打包：archive → 自检 → DMG + App 内更新用的 zip
 ├── brand-icons.swift    # 用 CoreGraphics 生成 App 图标、菜单栏图标和 DMG 背景
@@ -230,6 +230,8 @@ windows/                 # Windows 原生版（C# + WinUI 3，开发中）
 开发约定见 [AGENTS.md](./AGENTS.md)，各模块规范见 [.claude/skills/](./.claude/skills/)。
 
 ## 致谢
+
+- 本项目基于 YyAdnBug 的开源项目（MIT）二次开发，感谢原作者
 
 - 便签的交互和数值参考了 [Noty](https://github.com/aimen08/noty)（MIT），代码全部自己重写
 - 触控板手势的识别改写自 [Trackpad Edges](https://github.com/Jiao77/trackpad-edges)（MIT），按本仓库的写法重写

@@ -5,9 +5,9 @@
 
 ## 一、底子
 
-- 一张 String Catalog：`KittyTools/Resources/Localizable.xcstrings`，开发语言 zh-Hans，**中文原文就是 key**（代码读起来和以前一样）。
-  Info.plist 的权限说明在 `KittyTools/Resources/InfoPlist.xcstrings`（中文改 `Config/Info.plist`，两边一起改）；访达扩展另有一份
-  （`KittyToolsFinder/Localizable.xcstrings`，第 8 批建）。
+- 一张 String Catalog：`LmTools/Resources/Localizable.xcstrings`，开发语言 zh-Hans，**中文原文就是 key**（代码读起来和以前一样）。
+  Info.plist 的权限说明在 `LmTools/Resources/InfoPlist.xcstrings`（中文改 `Config/Info.plist`，两边一起改）；访达扩展另有一份
+  （`LmToolsFinder/Localizable.xcstrings`，第 8 批建）。
 - 编译时把能本地化的字面量抽成 `.stringsdata`（`SWIFT_EMIT_LOC_STRINGS`），**`macos/sync-strings.sh [derivedDataPath]`** 构建一遍、
   用 Xcode 自带的 `xcstringstool sync` 并进目录（Xcode 打开工程时自己做）。新 key 没有英文；代码里不用了的标 stale（`LocalizationTests`
   要求删掉）。构建不看工程的 knownRegions：**目录里有哪种语言就编哪种**。
@@ -46,20 +46,20 @@
 **存下来的字：存原文、显示时翻**（拍板 D6）。写进偏好、数据库、同步文件夹、导出文件、文件名，而且之后还要读回来比对的中文，
 不能因为换语言就认不出来：
 
-- 拿来认东西的一律用 id 或固定常量：自动备份的文件名「Kitty Tools 自动备份 …」、录屏的「 压缩版」「 修剪版」后缀、WebDAV 默认文件夹
-  「Kitty Tools 同步」、新建文件模板的文件夹名「新建文件模板」**永远不翻**；「新」标记、设置侧栏收起的组、启动器别名替换、
+- 拿来认东西的一律用 id 或固定常量：自动备份的文件名「Lm Tools 自动备份 …」、录屏的「 压缩版」「 修剪版」后缀、WebDAV 默认文件夹
+  「Lm Tools 同步」、新建文件模板的文件夹名「新建文件模板」**永远不翻**；「新」标记、设置侧栏收起的组、启动器别名替换、
   岛上认哪一条，改成按 id 比，不拿显示出来的文字比。
 - 访达右键「新建文件」的五个自带模板（第 8b 批）：内部认 ASCII id（txt、md、docx、xlsx、pptx，网址里交的、包里资源 `new-file.<id>`），
   建出来的文件名跟建的那一刻的语言（「文本文件.txt」「Text File.txt」）；0.9.0 的扩展交的中文文件名照认（`NewFile.legacyNames`）。
 - 自带的东西（状态屏的四个状态、提醒的示例）：存着的还是中文，按 id 认出「没改过的自带项」、显示时翻；用户改过的原样显示。
 - 存进去就是用户数据的（翻译服务的预设名、启动台的「未命名」、示例便签、起的文件名）：按存的那一刻的语言写。
-  导出的文件名、文件夹名（设置导出「Kitty Tools 设置 日期.json」、便签 Markdown 导出「Kitty Tools 便签 日期」）同样跟导出那一刻的
+  导出的文件名、文件夹名（设置导出「Lm Tools 设置 日期.json」、便签 Markdown 导出「Lm Tools 便签 日期」）同样跟导出那一刻的
   语言；导入一律按文件内容（标记、编号）认，不看名字（第 7 批）。记进偏好再显示的一句话（自动备份没备成的原因）是写下那一刻的语言，
   下一次备份时换掉。
 - 网页搜索的预设（第 6 批）：默认列表全 App 一套、存的照旧是中文名；名字没改过的按 id 认出来、显示时翻（`SearchEngine.displayName`）。
 - 给大模型的提示词、词典词条里朗读要认的标记（「美 /…/」「例：」）不翻。
-- 自带脚本（`Resources/scripts/`）：头部另写 `@kitty.title.en` / `description.en` / `argument1.en`…（英文界面用它，没写的用原来的，
-  另一种语言的标题进搜索名）；输出的话按 `$KITTY_LANGUAGE`（`zh-Hans` / `en`）挑。复制一份到我的脚本时只留复制那一刻的语言
+- 自带脚本（`Resources/scripts/`）：头部另写 `@lm.title.en` / `description.en` / `argument1.en`…（英文界面用它，没写的用原来的，
+  另一种语言的标题进搜索名）；输出的话按 `$LM_LANGUAGE`（`zh-Hans` / `en`）挑。复制一份到我的脚本时只留复制那一刻的语言
   （`ScriptLibrary.localizedCopy`）。
 
 **搜索中英都认**（拍板 D7）：启动器、设置搜索里，当前语言的标题 + 中文原文（`resource.key`）+ 拼音 + 英文都进可匹配的名字；
@@ -92,7 +92,7 @@ LaunchServices 按调用方 App 自己的语言给，界面定成中文时英文
 - 数字用阿拉伯数字，单位走单复数；按键写符号（⌥Space、⌘⇧A）。
 - 界面不提其他 App / 产品（mac-native §8，英文同样）；功能本身要用的名字照写。
 - 语言名写它自己的文字（简体中文、English），不翻。
-- 撇号用弯的 ’（don’t、it’s、Kitty Tools’），不用直撇号 '（`LocalizationTests` 查字母之间的）。
+- 撇号用弯的 ’（don’t、it’s、Lm Tools’），不用直撇号 '（`LocalizationTests` 查字母之间的）。
 - 功能名（下表里首字母大写的：Launcher、Clipboard History、Status Screen、Screenshot History、Word List、Finder Menu、Keep Awake、Notch……）在句子中间
   也首字母大写：the Launcher、in Finder Menu、Turn on “Keep Screenshot History”。刘海岛 = the Notch，硬件的刘海照常小写（click the notch）；
   指一条条东西的复数照常小写（scrolling captures、floating notes、translation services、web searches）。
@@ -155,6 +155,6 @@ LaunchServices 按调用方 App 自己的语言给，界面定成中文时英文
 
 ## 六、不翻的
 
-- App 名 Kitty Tools、作者名、其他产品和服务的名字（翻译服务名、浏览器名）、文件格式名。
+- App 名 Lm Tools、作者名、其他产品和服务的名字（翻译服务名、浏览器名）、文件格式名。
 - 上面「存下来的字」里列的那些固定常量和标记。
 - 日志（`Log`）、`fatalError` / `precondition` 的说明、给开发者看的注释。
