@@ -1,6 +1,6 @@
 # windows/AGENTS.md
 
-Kitty Tools 的 **Windows 原生版**（C# + WinUI 3，2026-10-23 立项）。在 `windows/` 下工作时以本文件和 `PLAN.md` 为准：根目录的 `AGENTS.md` 和 `.cursor/rules/mac-*.mdc` 只管 `macos/`，在这里只当行为规格读——而且只读 `PLAN.md` 点名的那几节。
+Lm Tools 的 **Windows 原生版**（C# + WinUI 3，2026-10-23 立项）。在 `windows/` 下工作时以本文件和 `PLAN.md` 为准：根目录的 `AGENTS.md` 和 `.cursor/rules/mac-*.mdc` 只管 `macos/`，在这里只当行为规格读——而且只读 `PLAN.md` 点名的那几节。
 
 ## 先读
 
@@ -33,17 +33,17 @@ Kitty Tools 的 **Windows 原生版**（C# + WinUI 3，2026-10-23 立项）。�
 
 ```powershell
 # 构建、单测
-dotnet build windows/KittyTools.slnx -c Debug -p:Platform=x64
-dotnet test windows/KittyTools.Tests
+dotnet build windows/LmTools.slnx -c Debug -p:Platform=x64
+dotnet test windows/LmTools.Tests
 
 # 联网冒烟：真的请求内置智谱，默认不跑
-$env:KITTY_LIVE_TRANSLATE = "1"; dotnet test windows/KittyTools.Tests
+$env:LM_LIVE_TRANSLATE = "1"; dotnet test windows/LmTools.Tests
 
 # AOT 发布（检查零警告）
-dotnet publish windows/KittyTools/KittyTools.csproj -c Release -r win-x64
+dotnet publish windows/LmTools/LmTools.csproj -c Release -r win-x64
 
 # 打 zip + 发布说明（产物在 windows/build/）
 pwsh windows/build-release.ps1
 ```
 
-两样素材是在 Mac 上生成好提交的，Windows 上不用、也没法重新生成：拼音表 `KittyTools.Core/Resources/pinyin.txt`（`swift windows/tools/pinyin-table.swift`）、应用图标 `KittyTools/Resources/AppIcon.ico`（`swift windows/tools/app-icon.swift`）。
+两样素材是在 Mac 上生成好提交的，Windows 上不用、也没法重新生成：拼音表 `LmTools.Core/Resources/pinyin.txt`（`swift windows/tools/pinyin-table.swift`）、应用图标 `LmTools/Resources/AppIcon.ico`（`swift windows/tools/app-icon.swift`）。

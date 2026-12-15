@@ -1,11 +1,11 @@
 #!/usr/bin/env swift
 // Windows 更新清单的签名（2026-11-25 拍板 W1，PLAN §10「GitCode 国内分发」）：Windows 包没有代码签名，App 内更新原来只信
 // GitHub 的地址；GitCode 上那份 windows-update.json 要带这把钥匙的签名（windows-update.json.sig），Windows 版写死公钥、
-// 签名对得上才认（windows 分支 KittyTools.Core/UpdateManifest.cs 的 SigningKey / VerifySignature）。
+// 签名对得上才认（windows 分支 LmTools.Core/UpdateManifest.cs 的 SigningKey / VerifySignature）。
 // ECDSA P-256 + SHA-256，签名是 DER 编码（.NET 的 DSASignatureFormat.Rfc3279DerSequence）再 base64，公钥是 SubjectPublicKeyInfo 的
 // DER 再 base64（.NET 的 ImportSubjectPublicKeyInfo）；只用 CryptoKit 和钥匙串，零依赖。
-// 私钥只在你的登录钥匙串里（服务名 kitty-tools-update-signing），脚本不打印它。**丢了就没法给 Windows 版发 GitCode 那条路的更新**
-// （只能发一个手动下载的新版本换公钥），所以 new-key 之后自己备份一份：打开「钥匙串访问」搜 kitty-tools-update-signing →
+// 私钥只在你的登录钥匙串里（服务名 lm-tools-update-signing），脚本不打印它。**丢了就没法给 Windows 版发 GitCode 那条路的更新**
+// （只能发一个手动下载的新版本换公钥），所以 new-key 之后自己备份一份：打开「钥匙串访问」搜 lm-tools-update-signing →
 // 显示密码 → 存进密码管理器。
 // 用法：
 //   swift macos/sign-manifest.swift new-key          生成一把存进钥匙串（已经有了就不动），打印公钥（填进 Windows 的 SigningKey）
@@ -17,7 +17,7 @@ import CryptoKit
 import Foundation
 import Security
 
-let service = "kitty-tools-update-signing"
+let service = "lm-tools-update-signing"
 
 func fail(_ message: String) -> Never {
   FileHandle.standardError.write(Data((message + "\n").utf8))
@@ -68,7 +68,7 @@ case ("new-key", nil):
   let status = SecItemAdd(add as CFDictionary, nil)
   guard status == errSecSuccess else { fail("存进钥匙串失败（\(status)）") }
   print("存好了（钥匙串里的 \(service)）。先备份：「钥匙串访问」里搜它 → 显示密码 → 存进密码管理器。")
-  print("公钥（填进 windows 分支 KittyTools.Core/UpdateManifest.cs 的 SigningKey）：\n\(publicKey(key))")
+  print("公钥（填进 windows 分支 LmTools.Core/UpdateManifest.cs 的 SigningKey）：\n\(publicKey(key))")
 case ("public-key", nil):
   guard let key = storedKey() else { fail("钥匙串里没有 \(service)：先跑 new-key") }
   print(publicKey(key))
@@ -82,7 +82,7 @@ case ("sign", let path?):
 case ("selftest", let folder?):
   let key = P256.Signing.PrivateKey()
   let sample = Data(
-    #"{"version":"0.3.0","page":"https://gitcode.com/yyandbug/kitty-tools/releases/windows-v0.3.0"}"#.utf8)
+    #"{"version":"0.3.0","page":"https://github.com/xiaoyi0523/Lm-Tools/releases/windows-v0.3.0"}"#.utf8)
   let directory = URL(filePath: folder)
   do {
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

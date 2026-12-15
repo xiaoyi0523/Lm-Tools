@@ -1,12 +1,12 @@
 // 在 Mac 上把 mac 版的应用图标打包成 Windows 用的 .ico：swift windows/tools/app-icon.swift
 // 输入是 macos/brand-icons.swift 生成的 AppIcon PNG（改角色先跑那个脚本，再跑这个）；
-// 输出 windows/KittyTools/Resources/AppIcon.ico：16 / 20 / 24 / 32 / 40 / 48 / 64 / 256 八档，每档存 PNG。
+// 输出 windows/LmTools/Resources/AppIcon.ico：16 / 20 / 24 / 32 / 40 / 48 / 64 / 256 八档，每档存 PNG。
 // 托盘也用这个图标（Windows 托盘习惯用彩色应用图标，不分深浅色）。
 // 每档取 mac 那组里不小于它的最小一张缩下来：16、32 用 mac 手调过的小图原样，20、24 从 32 缩，40、48 从 64 缩。
 import AppKit
 
 let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../..").standardized
-let mac = root.appendingPathComponent("macos/KittyTools/Resources/Assets.xcassets/AppIcon.appiconset")
+let mac = root.appendingPathComponent("macos/LmTools/Resources/Assets.xcassets/AppIcon.appiconset")
 let sources: [(Int, String)] = [
   (16, "icon_16x16.png"), (32, "icon_32x32.png"), (64, "icon_32x32@2x.png"), (256, "icon_256x256.png"),
 ]
@@ -48,6 +48,6 @@ for (size, data) in zip(sizes, images) {
   offset += data.count
 }
 images.forEach { ico.append($0) }
-let out = root.appendingPathComponent("windows/KittyTools/Resources/AppIcon.ico")
+let out = root.appendingPathComponent("windows/LmTools/Resources/AppIcon.ico")
 try ico.write(to: out)
 print("\(sizes.count) 档，\(ico.count) 字节 → \(out.path)")

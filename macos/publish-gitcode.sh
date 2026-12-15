@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 把 GitHub 上已经发好的 release 原样搬到 GitCode 的镜像仓库 gitcode.com/yyandbug/kitty-tools（GitCode 2026 年改名 AtomGit，
+# 把 GitHub 上已经发好的 release 原样搬到 GitCode 的镜像仓库 github.com/xiaoyi0523/Lm-Tools（GitCode 2026 年改名 AtomGit，
 #   gitcode.com = atomgit.com），给打不开 GitHub 的国内用户下载和 App 内更新用（2026-11-25 拍板 A1 / D1）。
 # 用法：macos/publish-gitcode.sh [tag…]，例如 macos/publish-gitcode.sh macos-v0.10.4 windows-v0.3.1 emoji-pack-1。
 #   不带参数就只换两个清单。DRY_RUN=1 只读不写，列出会做什么（钥匙串里有令牌就带着读，没有也照跑）。
@@ -9,7 +9,7 @@
 #   1. 每个 tag：读 GitHub 上那个 release（标题、说明、附件）。GitCode 上还没有这个标签就跳过它——镜像（项目设置 › 仓库镜像，
 #      只同步分支、标签、提交，不带 release；隔几个小时才自己拉一次、没有触发同步的接口）还没同步过来：先去点「同步」再重跑；不在 GitCode 上自己建标签（两边会不一样）。
 #      建 / 改同名 release（标题、说明照搬；GitHub 上的 latest 那个标 latest，*-update 标 pre），附件用 gh 拉下来原样传上去，
-#      文件名照 GitHub 上的（空格已经是「.」），所以两边的下载地址只差 https://github.com/YyAdnBug/ ↔ https://gitcode.com/yyandbug/
+#      文件名照 GitHub 上的（空格已经是「.」），所以两边的下载地址只差 https://github.com/xiaoyi0523/ ↔ https://gitcode.com/yyandbug/
 #      （Updater / Windows 的 UpdateManifest 靠这一点换站）。传完匿名下载核一遍大小。
 #   2. 两个清单（macos-update.json 在 release「macos-update」上，windows-update.json 在「windows-update」上）：取 GitHub 上现在那份，
 #      地址换成 GitCode 的（sha256 不变：同一份字节；发布页 …/releases/tag/<tag> → …/releases/<tag>，GitCode 的页面没有 tag/；
@@ -19,17 +19,17 @@
 #      windows-update.json 另外用 sign-manifest.swift 签名、传 windows-update.json.sig（W1：Windows 包没有代码签名，Windows 版只认
 #      签名对得上写死公钥的 GitCode 清单）；钥匙串里还没有签名钥匙时只传清单、提示一句。
 # 令牌（D1）：你自己在 GitCode 个人设置 › 访问令牌 里建（只勾仓库读写、设到期时间），自己存进钥匙串（会提示粘贴，不进 shell 历史）：
-#     security add-generic-password -a "$USER" -s kitty-tools-gitcode -w
+#     security add-generic-password -a "$USER" -s lm-tools-gitcode -w
 #   脚本只从钥匙串读（读不到再看环境变量 GITCODE_TOKEN），经 curl -K - 从标准输入交给 curl：不进命令行参数、网址和输出；
 #   附件的预签名上传地址同样走标准输入、不打印。别给这个脚本加 set -x。
 # 失败：401 / 403 是令牌失效或权限不够；429、5xx 由 curl 退避重试。一步没成就接着做别的，最后退出码 1，重跑补上。
 # 接口文档：https://atomgit-api-doc.atomgit.com/（14.release）；默认限流 400 次 / 分。
 set -euo pipefail
 
-GH_REPO="YyAdnBug/kitty-tools"
+GH_REPO="xiaoyi0523/Lm-Tools"
 GH_WEB="https://github.com/$GH_REPO"
-GC_WEB="https://gitcode.com/yyandbug/kitty-tools"
-API="https://api.gitcode.com/api/v5/repos/yyandbug/kitty-tools"
+GC_WEB="https://github.com/xiaoyi0523/Lm-Tools"
+API="https://api.gitcode.com/api/v5/repos/yyandbug/lm-tools"
 SIGN="$(cd "$(dirname "$0")" && pwd)/sign-manifest.swift"
 DRY="${DRY_RUN:-0}"
 FAILED=0
@@ -38,12 +38,12 @@ TMP=$(mktemp -d) && trap 'rm -rf "$TMP"' EXIT
 fail() { echo "✗ $*" >&2; FAILED=1; }
 uri() { jq -rn --arg s "$1" '$s | @uri'; }
 
-TOKEN=$(security find-generic-password -s kitty-tools-gitcode -w 2>/dev/null || true)
+TOKEN=$(security find-generic-password -s lm-tools-gitcode -w 2>/dev/null || true)
 TOKEN="${TOKEN:-${GITCODE_TOKEN:-}}"
 if [[ "$DRY" != 1 ]]; then
   [[ -n "$TOKEN" ]] || {
     echo "没找到 GitCode 令牌：在 GitCode 个人设置 › 访问令牌 里建一个，再执行"
-    echo '  security add-generic-password -a "$USER" -s kitty-tools-gitcode -w'
+    echo '  security add-generic-password -a "$USER" -s lm-tools-gitcode -w'
     exit 1
   }
 fi

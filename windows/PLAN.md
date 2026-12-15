@@ -1,4 +1,4 @@
-# Kitty Tools Windows 原生版方案（第一版）
+# Lm Tools Windows 原生版方案（第一版）
 
 2026-10-23 立项。选型和范围用户已拍板（「都按照你的建议来」）：C# + WinUI 3，第一版只做剪贴板、翻译、启动器、截图四样。
 实现由用户的 agent 按本文分批做，每批做完停下，交给 Claude（在 Mac 上）审查。本文就是规格；和 mac 版的规则冲突时以本文为准。
@@ -56,7 +56,7 @@
 - 界面文案不提其他产品（不写「像 xx 一样」）。
 - **能直接照搬的纯函数**：连单测一起移植，Swift 测试里的期望值原样搬过来。
 
-| 内容 | mac 源码（`macos/KittyTools/` 下） | mac 单测（`macos/KittyToolsTests/` 下） |
+| 内容 | mac 源码（`macos/LmTools/` 下） | mac 单测（`macos/LmToolsTests/` 下） |
 |---|---|---|
 | 搜索（分词、折叠、只过滤不排序） | `Clipboard/Search.swift` | `SearchTests.swift` |
 | 敏感文本过滤 | `Clipboard/ClipboardFilter.swift` | `ClipboardFilterTests.swift` |
@@ -79,12 +79,12 @@
 windows/
 ├── AGENTS.md  CLAUDE.md  PLAN.md
 ├── HANDTEST.md                 # 手测条目（第 1 批建，每批追加）
-├── KittyTools.slnx
+├── LmTools.slnx
 ├── Directory.Build.props       # 版本号、Nullable、警告即错误、AOT 分析
 ├── Secrets.props.example       # 内置智谱 key 的模板；真的 Secrets.props 不入库
 ├── build-release.ps1           # AOT 发布 x64 + ARM64 → zip → 发布说明
 ├── tools/                      # （已有）在 Mac 上跑的两个生成脚本：pinyin-table.swift（拼音表）、app-icon.swift（应用图标）
-├── KittyTools/                 # WinUI 3 应用
+├── LmTools/                 # WinUI 3 应用
 │   ├── App/         App.xaml、Program.cs（入口、单实例）、Paths.cs、Log.cs、Tray.cs、Updater.cs
 │   ├── Shell/       MessageWindow.cs（隐藏窗口：热键、剪贴板监听、托盘回调）、HotKeys.cs、OverlayWindow.cs（浮层基类）、
 │   │                Foreground.cs（记前台、还前台、判断管理员窗口）、Paster.cs（写剪贴板、发 Ctrl+V / Ctrl+C）、
@@ -99,11 +99,11 @@ windows/
 │   ├── Settings/    SettingsWindow.xaml + 各页
 │   ├── Resources/   changelog.json、AppIcon.ico（已有）
 │   └── NativeMethods.txt、app.manifest
-├── KittyTools.Core/            # 纯逻辑：net10.0，不引 WinUI 和 Windows API，全部能单测
+├── LmTools.Core/            # 纯逻辑：net10.0，不引 WinUI 和 Windows API，全部能单测
 │   ├── Search、SensitiveText、OcrText、Lang、StreamingText、Sse、AIEndpoint、LauncherMatch、Pinyin、Calculator、
 │   │   DirectItems、RegionMath、HotKeyRules、ReleaseInfo …
 │   └── Resources/pinyin.txt    # （已有）拼音表，嵌入资源
-└── KittyTools.Tests/           # MSTest，只测 Core
+└── LmTools.Tests/           # MSTest，只测 Core
 ```
 
 文件名是建议，一个概念一个文件；没用到的不预建。
@@ -112,12 +112,12 @@ windows/
 
 ### 5.1 进程和数据
 
-- **单实例**：命名互斥量 `Local\KittyTools`（Debug 版 `Local\KittyTools.Dev`）。第二个实例把「打开设置」转给第一个，然后自己退出。
-- **数据目录**：`%LOCALAPPDATA%\KittyTools\`，Debug 版 `%LOCALAPPDATA%\KittyTools.Dev\`。两版的数据、设置、凭据前缀全部分开，可以同时装；同时运行时热键会互相占用（后启动的那个标红）。目录里有 `kitty.sqlite3`、`images\`、`settings.json`、`logs\`。
+- **单实例**：命名互斥量 `Local\LmTools`（Debug 版 `Local\LmTools.Dev`）。第二个实例把「打开设置」转给第一个，然后自己退出。
+- **数据目录**：`%LOCALAPPDATA%\LmTools\`，Debug 版 `%LOCALAPPDATA%\LmTools.Dev\`。两版的数据、设置、凭据前缀全部分开，可以同时装；同时运行时热键会互相占用（后启动的那个标红）。目录里有 `lm.sqlite3`、`images\`、`settings.json`、`logs\`。
 - **设置**：`settings.json`，带 `"version"` 字段，源生成序列化。写入走「写临时文件 → `File.Replace`」；读不出来时把原文件改名成 `settings.broken-<时间>.json`，然后用默认值启动，不崩。
-- **日志**：`logs\kitty-YYYYMMDD.log`，留 7 天。**不写剪贴板内容、原文、译文、URL、请求头、密钥**（同 mac 版）。
+- **日志**：`logs\lm-YYYYMMDD.log`，留 7 天。**不写剪贴板内容、原文、译文、URL、请求头、密钥**（同 mac 版）。
 - **开机启动**：写 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`，值是当前 exe 的完整路径（带引号）；设置 › 通用里有开关。
-- **首次运行**（同 mac 版的首次引导）：没有设置文件时直接打开设置窗，通用页顶上一块欢迎：Kitty Tools 在托盘里运行（Windows 11 默认把新图标收进「^」溢出区，告诉用户可以拖出来）、几个主要快捷键、「登录时自动打开」勾选框（默认勾上，点「开始使用」时生效）。默认勾的理由同 mac 版：不开机自启的话，重启后快捷键全都没反应。
+- **首次运行**（同 mac 版的首次引导）：没有设置文件时直接打开设置窗，通用页顶上一块欢迎：Lm Tools 在托盘里运行（Windows 11 默认把新图标收进「^」溢出区，告诉用户可以拖出来）、几个主要快捷键、「登录时自动打开」勾选框（默认勾上，点「开始使用」时生效）。默认勾的理由同 mac 版：不开机自启的话，重启后快捷键全都没反应。
 
 ### 5.2 隐藏窗口和托盘
 
@@ -126,7 +126,7 @@ windows/
   - 左键、右键都弹同一个菜单（`TrackPopupMenuEx`）。弹之前先 `SetForegroundWindow(隐藏窗口)`，不然点菜单外面菜单不消失。
   - 菜单项：剪贴板历史、启动器、输入翻译、截图、截图翻译、识字 ｜ 复制即译 ✓、暂停记录剪贴板 ✓ ｜ 设置…、检查更新、退出。菜单项右边写当前快捷键（文字里用 `\t` 分隔）。
   - ponytail：Win32 菜单没有公开的深色模式接口，第一版接受浅色菜单，不调 uxtheme 的未公开序号。
-- 图标已经做好：`KittyTools/Resources/AppIcon.ico`（16–256 八档，从 mac 版的应用图标打包，脚本 `windows/tools/app-icon.swift`，在 Mac 上跑）。exe 图标、托盘、设置窗标题栏都用它。
+- 图标已经做好：`LmTools/Resources/AppIcon.ico`（16–256 八档，从 mac 版的应用图标打包，脚本 `windows/tools/app-icon.swift`，在 Mac 上跑）。exe 图标、托盘、设置窗标题栏都用它。
 
 ### 5.3 全局热键
 
@@ -208,7 +208,7 @@ mac 的「刘海岛」在 Windows 上的样子。
 - **表面**：浮层用亚克力、设置窗用 Mica；浮层里的卡片、选中、输入框只用主题里的填充色（`CardBackgroundFillColorDefaultBrush`、`SubtleFillColorSecondaryBrush` 这类），不再叠一层亚克力。
 - **圆角、字号、图标**：一律用 WinUI 主题资源（`ControlCornerRadius`、`OverlayCornerRadius`、Segoe UI Variable 的字号梯度、Segoe Fluent Icons），不写死数字。例外：剪贴板和启动器的搜索框字号 20、高 56（同 mac 版）。
 - **颜色只标「现在该操作的东西」**（mac-whisker §1 原则 2）：列表选中用中性填充；功能家族色只用在图标块上——剪贴板蓝、启动器紫、截图粉、翻译绿。
-- **动效**：mac 的七条弹簧（`macos/KittyTools/Shell/Style.swift` 的 `Motion`）换成 Composition 的 `SpringScalarNaturalMotionAnimation` / `SpringVector3NaturalMotionAnimation`，`DampingRatio = 1 − bounce`、`Period = duration`（近似换算，做出来肉眼对一下）。和精度有关的（拖选区、放大镜跟随、按键连发、结果刷新）一律不做动画。`UISettings.AnimationsEnabled` 为 false 时只留淡入淡出。
+- **动效**：mac 的七条弹簧（`macos/LmTools/Shell/Style.swift` 的 `Motion`）换成 Composition 的 `SpringScalarNaturalMotionAnimation` / `SpringVector3NaturalMotionAnimation`，`DampingRatio = 1 − bounce`、`Period = duration`（近似换算，做出来肉眼对一下）。和精度有关的（拖选区、放大镜跟随、按键连发、结果刷新）一律不做动画。`UISettings.AnimationsEnabled` 为 false 时只留淡入淡出。
 - **第一版保留的招牌时刻**：面板入场；截图悬停时洞和高亮框在窗口之间滑过去（mac S5）。不做：截图飞入、彗星边框、扫光、按住 Ctrl 时键帽依次出现。
 - **无障碍**：只有图标的按钮都设 `AutomationProperties.Name`；全键盘可用；颜色走主题资源，高对比度主题下自动换成系统色（别写死颜色）。
 
@@ -286,9 +286,9 @@ mac 的「刘海岛」在 Windows 上的样子。
   - OpenCode 的两个请求头；本机 / 局域网地址超时 180 s，其余 30 s；
   - 微软免 key 走 `translatetext`；DeepL 的语言码和 `:fx`。
 - **错误**给中文，分两种（mac §3「错误种类」）：设置问题（橙卡，按钮「打开设置」直达这个服务）、网络或服务问题（红卡，按钮「重试」）。日志和错误信息里不出现 URL、请求头、密钥。
-- **密钥**只进凭据管理器（`CredWrite` / `CredRead`，`CRED_TYPE_GENERIC`，`CRED_PERSIST_LOCAL_MACHINE`）。目标名 `KittyTools/<服务 id>.<字段>`（Debug 版 `KittyTools.Dev/…`），字段名同 mac：`zhipu.apiKey`、`ai:<id>.apiKey`、`google.apiKey`、`deepl.authKey`、`microsoft.subscriptionKey`。删 AI 服务时连它的密钥一起删。
-- **内置智谱 key**：`windows/Secrets.props`（不入库，模板是 `Secrets.props.example`）里的 `KittyBuiltinZhipuKey`，构建时写进程序集元数据（`AssemblyMetadata`），运行时读出来；没有就当没有内置 key，智谱卡片提示去填 API Key。可以和 mac 版用同一个 key（`macos/Config/Secrets.xcconfig`）。
-- **HTTP**：全 App 共用一个 `HttpClient`；流式用 `HttpCompletionOption.ResponseHeadersRead`，按行读 SSE；`User-Agent: KittyTools/<版本>`。
+- **密钥**只进凭据管理器（`CredWrite` / `CredRead`，`CRED_TYPE_GENERIC`，`CRED_PERSIST_LOCAL_MACHINE`）。目标名 `LmTools/<服务 id>.<字段>`（Debug 版 `LmTools.Dev/…`），字段名同 mac：`zhipu.apiKey`、`ai:<id>.apiKey`、`google.apiKey`、`deepl.authKey`、`microsoft.subscriptionKey`。删 AI 服务时连它的密钥一起删。
+- **内置智谱 key**：`windows/Secrets.props`（不入库，模板是 `Secrets.props.example`）里的 `LmBuiltinZhipuKey`，构建时写进程序集元数据（`AssemblyMetadata`），运行时读出来；没有就当没有内置 key，智谱卡片提示去填 API Key。可以和 mac 版用同一个 key（`macos/Config/Secrets.xcconfig`）。
+- **HTTP**：全 App 共用一个 `HttpClient`；流式用 `HttpCompletionOption.ResponseHeadersRead`，按行读 SSE；`User-Agent: LmTools/<版本>`。
 
 ### 7.3 流式与取消
 
@@ -335,7 +335,7 @@ mac 的「刘海岛」在 Windows 上的样子。
   - 枚举 `shell:AppsFolder`（桌面应用的快捷方式和商店应用都在里面；`SHGetKnownFolderIDList(FOLDERID_AppsFolder)` + `IShellItem` 枚举），取名字、解析名、图标（`IShellItemImageFactory`，32 / 64 px，内存里按解析名缓存）。
   - 在后台 STA 线程上扫：启动时扫一次；打开面板时距上次超过 5 分钟再扫一次。扫的过程中先用上一次的结果。
   - 打开：`ShellExecuteEx("shell:AppsFolder\<解析名>")`。Ctrl+Shift+Enter 以管理员身份运行（verb `runas`，商店应用不给）；Ctrl+Enter 打开文件所在位置（有目标路径的才给）。
-- **匹配**：照搬 mac `LauncherMatch`（完全相同 100 > 名字开头 80 > 词首 60 > 首字母缩写 50 > 子串 40；多个词全部命中，取最差那个词的分；使用加成公式照搬）。中文名另配拼音全拼和首字母，查 `KittyTools.Core/Resources/pinyin.txt`（已经生成好，嵌入资源；格式见 `windows/tools/pinyin-table.swift` 文件头）。
+- **匹配**：照搬 mac `LauncherMatch`（完全相同 100 > 名字开头 80 > 词首 60 > 首字母缩写 50 > 子串 40；多个词全部命中，取最差那个词的分；使用加成公式照搬）。中文名另配拼音全拼和首字母，查 `LmTools.Core/Resources/pinyin.txt`（已经生成好，嵌入资源；格式见 `windows/tools/pinyin-table.swift` 文件头）。
 - **系统设置页**：一张静态表，`ms-settings:` 链接 + 中文名 + 英文名（约 25 个：显示、声音、蓝牙、网络、WLAN、电池、存储、默认应用、已安装的应用、通知、个性化、背景、颜色、任务栏、鼠标、键盘、日期和时间、语言和区域、Windows 更新、隐私和安全性、电源、夜间模式、投影…）。
 - **系统命令**（中文名、英文名、拼音都能搜到）：锁定（`LockWorkStation`）、睡眠（`SetSuspendState`）、注销、重启、关机、清空回收站（`SHEmptyRecycleBin`）。重启、关机、注销、清空回收站不能撤销：第一下只「上膛」（副标题换成「再按一次 Enter 确认」），同一个键再按一次才执行（mac `SystemControl`）。
 - **计算**：四则、括号、乘方、百分号、小数（纯函数，单测）。Enter 粘贴结果，Ctrl+Enter 只复制。
@@ -344,7 +344,7 @@ mac 的「刘海岛」在 Windows 上的样子。
   - 路径（`C:\…`、`\\服务器\共享`、`%环境变量%`、`~\` 开头展开成用户目录），存在才算 → 打开。
 - **网页搜索**：预设同 mac `WebSearch.presets`；默认启用前 8 个，只有一个兜底，其余走关键词（`g 词`、`bd 词`）。兜底用 Bing（和 mac 不一样：Windows 自带浏览器默认就是 Bing，国内也能直接打开；mac 版兜底是 Google）。设置 › 启动器里可以排序、开关、改兜底。
 - **关键词**：`cb 词` → 收起启动器，打开剪贴板面板并把词填进搜索框；`fy 文本` → 翻译。
-- **本 App 的动作**：剪贴板历史、输入翻译、截图、截图翻译、识字、设置、退出 Kitty Tools（名字和拼音都能搜到）。
+- **本 App 的动作**：剪贴板历史、输入翻译、截图、截图翻译、识字、设置、退出 Lm Tools（名字和拼音都能搜到）。
 - **使用记录**：表 `launcher_usage`（item_key、query、count、last_used），算全局分和同一查询的分（mac 公式）；打开成功才记。
 - **按键**：↑↓（到头循环）、Enter、Ctrl+Enter、Ctrl+Shift+Enter、Ctrl+1–9、Tab 补全（选中项的名字填进搜索框）、Ctrl+C 复制路径 / 网址、Esc 先清空再关闭；单击选中、双击执行；右键菜单列出同样的动作。
 - 打开应用和网址时 Enter 当下就收起面板，系统在后台打开，打不开用轻提示说。没执行就收起的，60 秒内再打开保留上次的查询（全选）和选中项。
@@ -403,26 +403,26 @@ mac 的「刘海岛」在 Windows 上的样子。
 
 - **发布红线：Windows 的 release 一律不标 latest**（`gh release create windows-v<版本> --latest=false`）。mac 版的更新检查读 GitHub 的 `releases/latest`，而且只认 `macos-v*` 的 tag；GitHub 默认把新建的 release 标成 latest，Windows 版一旦成了 latest，mac 用户就收不到更新了。
 - **检查更新**：启动后一次，之后每天一次（设置里可以关）。
-  - 读 `https://api.github.com/repos/YyAdnBug/kitty-tools/releases?per_page=20`，取第一个不是草稿、不是预发布、tag 是 `windows-v*` 的，比较版本号；
+  - 读 `https://api.github.com/repos/xiaoyi0523/Lm-Tools/releases?per_page=20`，取第一个不是草稿、不是预发布、tag 是 `windows-v*` 的，比较版本号；
   - 有新版就轻提示一次（每个版本只提示一次），托盘菜单的「检查更新」变成「下载新版本 x.y.z」，点了打开发布页。
   - ponytail：第一版不自动替换。要做时用「改名正在运行的 exe → 解压新文件 → 重启」。
 - **`build-release.ps1`**：
   1. 读 `Directory.Build.props` 里的版本；
-  2. 检查 `KittyTools/Resources/changelog.json` 有这个版本的条目，没有就中止（同 mac）；
+  2. 检查 `LmTools/Resources/changelog.json` 有这个版本的条目，没有就中止（同 mac）；
   3. `dotnet publish -c Release`，分别用 `-r win-x64` 和 `-r win-arm64`（AOT）；
-  4. 各打一个 zip：`KittyTools-<版本>-windows-x64.zip`、`KittyTools-<版本>-windows-arm64.zip`，里面是一个「Kitty Tools」文件夹；
+  4. 各打一个 zip：`LmTools-<版本>-windows-x64.zip`、`LmTools-<版本>-windows-arm64.zip`，里面是一个「Lm Tools」文件夹；
   5. 生成发布说明（更新日志 + 第一次运行的步骤）。
   - 上传由用户确认后再手动跑 `gh release create`。
-- **发布说明固定附上**：解压到任意位置（建议 `%LOCALAPPDATA%\Programs\Kitty Tools`）→ 双击 `KittyTools.exe` → 第一次会出现「Windows 已保护你的电脑」→ 点「更多信息」→「仍要运行」（因为没有代码签名证书）。
+- **发布说明固定附上**：解压到任意位置（建议 `%LOCALAPPDATA%\Programs\Lm Tools`）→ 双击 `LmTools.exe` → 第一次会出现「Windows 已保护你的电脑」→ 点「更多信息」→「仍要运行」（因为没有代码签名证书）。
 - **`changelog.json`** 的格式同 mac 版（version、date、summary、条目的 type 只用 feat / fix / perf / ui）。
 
 ## 11. 测试与验收
 
-- `KittyTools.Tests`（MSTest）只测 Core 的纯函数；从 mac 移植过来的单测，期望值原样保留。`dotnet test` 全部通过才能提交。
+- `LmTools.Tests`（MSTest）只测 Core 的纯函数；从 mac 移植过来的单测，期望值原样保留。`dotnet test` 全部通过才能提交。
 - 每批在 `windows/HANDTEST.md` 追加这批的手测条目（编号接着往下排，写「怎么做 → 应该看到什么」），自己先走一遍。
 - **必测环境**：缩放 100% 和 150% 各一次；有条件就测双屏、两块屏缩放不同；浅色和深色；记事本、Edge、VS Code、Word（有的话）、以管理员身份运行的记事本。
 - **量内存**：口径是任务管理器「详细信息」页的「内存(专用工作集)」，代码里用 `GetProcessMemoryInfo` 取 `PROCESS_MEMORY_COUNTERS_EX2.PrivateWorkingSetSize`。用 Release AOT 构建，空闲 30 秒后再读。
-- **联网冒烟**（真的请求内置智谱）默认不跑，设环境变量 `KITTY_LIVE_TRANSLATE=1` 才跑。
+- **联网冒烟**（真的请求内置智谱）默认不跑，设环境变量 `LM_LIVE_TRANSLATE=1` 才跑。
 
 ## 12. 分批
 
@@ -456,7 +456,7 @@ mac 的「刘海岛」在 Windows 上的样子。
 
 ### 第 3 批：翻译（§7，不含截图翻译）
 
-验收：服务分发和接口约束有单测（地址补全、max_tokens、关思考分档、截断、think 标签、取消不算完成）；内置智谱联网冒烟跑过一次；划词在记事本 / Edge / VS Code / Word / 管理员窗口里各试一次；复制即译的过滤；凭据管理器里能看到 `KittyTools/…` 的条目，日志里没有密钥。
+验收：服务分发和接口约束有单测（地址补全、max_tokens、关思考分档、截断、think 标签、取消不算完成）；内置智谱联网冒烟跑过一次；划词在记事本 / Edge / VS Code / Word / 管理员窗口里各试一次；复制即译的过滤；凭据管理器里能看到 `LmTools/…` 的条目，日志里没有密钥。
 
 ### 第 4 批：启动器（§8）
 

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# 正式版发完后，按 GitHub 上两份 DMG 的摘要更新 tap 仓库 YyAdnBug/homebrew-kitty-tools 的 Homebrew Cask。
+# 正式版发完后，按 GitHub 上两份 DMG 的摘要更新 tap 仓库 xiaoyi0523/homebrew-lm-tools 的 Homebrew Cask。
 # macos/publish-homebrew.sh macos-v0.10.7 [--publish]；默认只预览，不切分支。
 set -euo pipefail
 
-repo=YyAdnBug/kitty-tools
-tap=YyAdnBug/homebrew-kitty-tools
-path=Casks/kitty-tools.rb
+repo=xiaoyi0523/Lm-Tools
+tap=xiaoyi0523/homebrew-lm-tools
+path=Casks/lm-tools.rb
 tag=${1:-}
 if [[ ! $tag =~ ^macos-v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
    [[ $# != 1 && ! ( $# == 2 && $2 == --publish ) ]]; then
@@ -20,7 +20,7 @@ jq -e --arg tag "$tag" '.tag_name == $tag and .draft == false and .prerelease ==
   <<<"$release" >/dev/null || { printf '%s 不是当前正式版\n' "$tag" >&2; exit 1; }
 
 digest() {
-  jq -er --arg name "Kitty.Tools_${version}_$1.dmg" '
+  jq -er --arg name "Lm.Tools_${version}_$1.dmg" '
     [.assets[] | select(.name == $name and .state == "uploaded")] |
     if length == 1 and (.[0].digest // "" | test("^sha256:[0-9a-f]{64}$"))
     then .[0].digest | ltrimstr("sha256:")

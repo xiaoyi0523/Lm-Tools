@@ -1,11 +1,11 @@
 #!/usr/bin/env swift
 // 状态屏的动画表情（PLAN §10「状态屏」Z15）：把 Microsoft Fluent Emoji Animated 的动画 PNG 转成应用里用的
 // HEICS（HEVC 图像序列，带透明通道）。素材出处 https://github.com/microsoft/fluentui-emoji-animated ，MIT 许可
-// （许可全文在 KittyTools/Resources/status-emoji-LICENSE.txt）。原文件每个 0.5–2.8 MB，不进仓库；转完每个约 0.1–0.3 MB。
+// （许可全文在 LmTools/Resources/status-emoji-LICENSE.txt）。原文件每个 0.5–2.8 MB，不进仓库；转完每个约 0.1–0.3 MB。
 // 画质 0.65（quality；2026-11-04 试过：默认画质平均 281 KB，0.65 是 186 KB、放大 3 倍看不出差别，0.5 眼睛边缘起块、渐变有断层；
 // 抽一半帧只剩 12 帧每秒、动起来卡，不用）。
 // 用法：swift macos/status-emoji.swift <放着下载好的 *_animated*.png 的目录>… [--out <输出目录>]
-//   默认输出到 macos/KittyTools/Resources/（同步文件夹，文件名 status-emoji-<id>.heics，打进包里是平铺的）。
+//   默认输出到 macos/LmTools/Resources/（同步文件夹，文件名 status-emoji-<id>.heics，打进包里是平铺的）。
 // 2026-11-17 起这里只转打进包里的那几个：自带的三个状态、三条示例提醒用的和眼睛（StatusEmoji.bundled）。图标格子里
 // 另外 22 个和「动画表情」一样在 release emoji-pack-1 上（emoji-pack.swift 转的，同一种转法），第一次用到时下载。
 // 要再打进包里一个：从上面的仓库下载它的 animated PNG，在 emoji 表里加一行，再跑一遍，同时加进 StatusEmoji.bundled。
@@ -32,7 +32,7 @@ let quality = 0.65
 
 var arguments = Array(CommandLine.arguments.dropFirst())
 var output = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-  .appendingPathComponent("KittyTools/Resources")
+  .appendingPathComponent("LmTools/Resources")
 if let flag = arguments.firstIndex(of: "--out"), arguments.indices.contains(flag + 1) {
   output = URL(fileURLWithPath: arguments[flag + 1])
   arguments.removeSubrange(flag...(flag + 1))

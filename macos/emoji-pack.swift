@@ -9,8 +9,8 @@
 //   源目录：每个表情一个子目录，里面是仓库里的 metadata.json 和那个 *_animated*.png（下载脚本照仓库的 assets/<名字>/ 摆）。
 //   CLDR 目录：annotations.json（cldr-annotations-full 的 annotations/zh）和 derived.json（cldr-annotations-derived-full 的
 //   annotationsDerived/zh）。
-//   输出：<输出目录>/<编号>.heics（传到 release）、<输出目录>/emoji-pack.json（拷进 macos/KittyTools/Resources/）、
-//   <输出目录>/thumbs/emoji-thumb-<编号>.heic（拷进 macos/KittyTools/Resources/emoji-thumbs/）。
+//   输出：<输出目录>/<编号>.heics（传到 release）、<输出目录>/emoji-pack.json（拷进 macos/LmTools/Resources/）、
+//   <输出目录>/thumbs/emoji-thumb-<编号>.heic（拷进 macos/LmTools/Resources/emoji-thumbs/）。
 // 编号 = 文件名去掉 _animated / _animated_default、下划线换成连字符（rocket、person-running），只许 [a-z0-9-]，撞了就报错。
 // 对照表里的表情字去掉表情变体符（U+FE0F）：搜表情字时 App 也去掉再比。
 

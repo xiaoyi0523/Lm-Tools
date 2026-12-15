@@ -7,7 +7,7 @@
 
 **基线**
 - master 在 `ee615b3`，工作区干净（已核实）。
-- 现有 Tauri 版：v0.1.13，`com.yy.kitty-tools`，最低 macOS 13（`src-tauri/tauri.conf.json:5,43`）。
+- 现有 Tauri 版：v0.1.13，`com.xiaoyi.lm-tools`，最低 macOS 13（`src-tauri/tauri.conf.json:5,43`）。
 - 开发机：macOS 15.7.7 / Xcode 26.3 / Swift 6.2.4；系统自带 `/usr/bin/jq`（已核实）。
 - 本机旧配置（只读了布尔值，没有输出任何密钥）：
   - 启用的翻译服务：智谱内置、百度、1 个 AI 实例（OpenAI 兼容协议）。
@@ -22,14 +22,14 @@
 
 | # | 决策 | 推荐 | 理由 | 备选 |
 |---|---|---|---|---|
-| D1 | 分支从哪里建 | 从 master 建 `macos-native`（2026-09-27 改名 `main`，`master` 留给 Tauri 版）；**不 merge master，也不以合回 master 为目标** | 分支里带着 Tauri 代码快照，本方案所有 path:line 引用都指向它。原生版不需要 Tauri 的后续修复，需要看 Tauri 最新行为时，直接读 master 工作区的绝对路径 `/Users/yy/Desktop/yy/Codes/Tauri/kitty-tools/...` | orphan 分支：更干净，但没有参考代码 |
-| D2 | 在哪个目录开发 | `git worktree add ../kitty-tools-macos -b macos-native master` | `.cursor/`、`.claude/`、`.agents/` 都在 .gitignore 里（`.gitignore:58-61`）。在同一目录切分支，Tauri 的规则和技能会继续被加载；独立 worktree 自带一套干净的 agent 上下文 | 同目录切分支（规则会混在一起） |
+| D1 | 分支从哪里建 | 从 master 建 `macos-native`（2026-09-27 改名 `main`，`master` 留给 Tauri 版）；**不 merge master，也不以合回 master 为目标** | 分支里带着 Tauri 代码快照，本方案所有 path:line 引用都指向它。原生版不需要 Tauri 的后续修复，需要看 Tauri 最新行为时，直接读 master 工作区的绝对路径 `/Users/yy/Desktop/yy/Codes/Tauri/lm-tools/...` | orphan 分支：更干净，但没有参考代码 |
+| D2 | 在哪个目录开发 | `git worktree add ../lm-tools-macos -b macos-native master` | `.cursor/`、`.claude/`、`.agents/` 都在 .gitignore 里（`.gitignore:58-61`）。在同一目录切分支，Tauri 的规则和技能会继续被加载；独立 worktree 自带一套干净的 agent 上下文 | 同目录切分支（规则会混在一起） |
 | D3 | 原生工程放哪 | 仓库根目录下的 `macos/` | 和 `src/`、`src-tauri/` 平级，自成一体 | 把 xcodeproj 放根目录（会弄乱根目录） |
 | D4 | 规则是否提交进 git | 本分支提交：`.cursor/rules/mac-native.mdc`、`.cursor/rules/ponytail.mdc`（给 Cursor 用），以及各里程碑结束后写的 `.claude/skills/mac-*`。`.gitignore` 只放行这几项 | 规则跟着代码走，删掉 worktree 也不会丢 | 沿用 master 的做法，只存在本机 |
-| D5 | Bundle ID | Release 用 `com.yy.kitty-tools.native`，Debug 用 `com.yy.kitty-tools.native.dev`，**以后不再改** | Phase 1–3 期间启动器和截图还得用 Tauri 版，两个 App 一定会在同一台机器上共存。ID 相同会争用 TCC 授权、UserDefaults 域（`~/Library/Preferences/com.yy.kitty-tools.plist` 已被占用）和数据目录。Debug 要避开 Tauri dev 已占用的 `.dev` | 直接接替 `com.yy.kitty-tools`：只有不再共存时才成立。以后再改 ID 会丢设置和授权（2026-09-26：共存期结束，ID 仍不改） |
-| D6 | 显示名 | `Kitty Tools Native`（Debug：`Kitty Tools Native Dev`） | 能和 `Kitty Tools.app` 同时放在 /Applications | Tauri mac 版退役后改 `PRODUCT_NAME` 即可，ID 不变 |
+| D5 | Bundle ID | Release 用 `com.xiaoyi.lm-tools`，Debug 用 `com.xiaoyi.lm-tools.dev`，**以后不再改** | Phase 1–3 期间启动器和截图还得用 Tauri 版，两个 App 一定会在同一台机器上共存。ID 相同会争用 TCC 授权、UserDefaults 域（`~/Library/Preferences/com.xiaoyi.lm-tools.plist` 已被占用）和数据目录。Debug 要避开 Tauri dev 已占用的 `.dev` | 直接接替 `com.xiaoyi.lm-tools`：只有不再共存时才成立。以后再改 ID 会丢设置和授权（2026-09-26：共存期结束，ID 仍不改） |
+| D6 | 显示名 | `Lm Tools Native`（Debug：`Lm Tools Native Dev`） | 能和 `Lm Tools.app` 同时放在 /Applications | Tauri mac 版退役后改 `PRODUCT_NAME` 即可，ID 不变 |
 | D7 | Developer ID 与公证 | **✅ 已定（2026-09-24）：长期不公证**，只走路径 B（Apple Development 签名，Team `HTX9F4KG39`，证书 2027-06-10 到期） | 没有 Apple Developer Program 付费会员，拿不到 Developer ID。代价：macOS 15 用户第一次安装要去系统设置点「仍要打开」，发布说明固定写上这个步骤（2026-09-27 起之后的版本走 App 内更新，不用再放行，D8） | 将来入会后按 §8.4 补公证 |
-| D8 | 应用内更新 | **2026-09-27 改为做**（用户要求）：`App/Updater.swift` 读本仓库 github.com/YyAdnBug/kitty-tools 的 latest release（tag `macos-v*`，和 Tauri 版的仓库无关），下载 `*_arm64.zip` → `ditto` 解到 App 所在卷 → `codesign -R` 校验 bundle id + Apple 签发 + 团队 HTX9F4KG39、核对版本号 → 原子替换正在运行的 .app → 等进程退出后重新打开 | 原来的顾虑「不公证时每次都要手动放行」不成立：App 自己用 URLSession 下载的文件不带隔离标记（实测），只有第一次安装要「仍要打开」；证书不变授权不丢 | 不用 Sparkle（禁止第三方依赖）；解包、验签用系统的 ditto / codesign（Process，进程外），不新增 C API 代码 |
+| D8 | 应用内更新 | **2026-09-27 改为做**（用户要求）：`App/Updater.swift` 读本仓库 github.com/xiaoyi0523/Lm-Tools 的 latest release（tag `macos-v*`，和 Tauri 版的仓库无关），下载 `*_arm64.zip` → `ditto` 解到 App 所在卷 → `codesign -R` 校验 bundle id + Apple 签发 + 团队 HTX9F4KG39、核对版本号 → 原子替换正在运行的 .app → 等进程退出后重新打开 | 原来的顾虑「不公证时每次都要手动放行」不成立：App 自己用 URLSession 下载的文件不带隔离标记（实测），只有第一次安装要「仍要打开」；证书不变授权不丢 | 不用 Sparkle（禁止第三方依赖）；解包、验签用系统的 ditto / codesign（Process，进程外），不新增 C API 代码 |
 | D9 | 旧 Tauri 数据 | 手动触发的一次性导入，**分两步**：M4 导偏好和密钥；M6 导**保留类**剪贴板条目（收藏、片段、已归组）及其图片、分组，以及**全部**翻译历史。**普通历史和热键不导** | 普通历史只保留 7 天，共存期间原生版自己已经采集到了，导进来只会重复。热键导进来一定和共存的 Tauri 冲突。偏好和密钥提前到 M4，M4/M5 就能直接拿真实配置测 | 连普通历史一起导（差别只是去掉一个 WHERE 条件）；或者从空库开始（2026-09-26：导入已删除） |
 | D10 | CPU 架构 | **✅ 已定（2026-09-24）：只支持 Apple 芯片**，`ARCHS = arm64` 写在 Base.xcconfig | 基本自用，Intel 不在目标内；构建更快、包更小 | — |
 | D11 | 翻译服务迁多少 | **✅ 已定（2026-09-24）：全部迁移**：智谱内置、百度、有道、Google、DeepL / DeepLX、微软、火山、腾讯，以及 AI 实例的 openai / azure / anthropic 三种协议 | 与 Tauri 版功能对齐。M4 做智谱 + AI 三协议，M5 做其余 7 家（火山、腾讯的手写签名各算 M） | — |
@@ -43,18 +43,18 @@
 ## 1. 分支与仓库布局
 
 ```bash
-cd /Users/yy/Desktop/yy/Codes/Tauri/kitty-tools
-git worktree add ../kitty-tools-macos -b macos-native master
+cd /Users/yy/Desktop/yy/Codes/Tauri/lm-tools
+git worktree add ../lm-tools-macos -b macos-native master
 ```
 
 ```
-kitty-tools-macos/                     # worktree，分支 macos-native
+lm-tools-macos/                     # worktree，分支 macos-native
 ├── macos/                             # 本分支唯一的开发区
-│   ├── KittyTools.xcodeproj/          # 用 Xcode 模板创建；scheme 勾选 Shared，提交 xcshareddata/
-│   ├── KittyTools/                    # 同步文件夹（synchronized folder），增删文件不改 pbxproj
+│   ├── LmTools.xcodeproj/          # 用 Xcode 模板创建；scheme 勾选 Shared，提交 xcshareddata/
+│   ├── LmTools/                    # 同步文件夹（synchronized folder），增删文件不改 pbxproj
 │   │   ├── App/  Shell/  Storage/  Clipboard/  Translate/  Settings/
 │   │   └── Resources/                 # Assets.xcassets、changelog.json
-│   ├── KittyToolsTests/               # M2 写出第一个纯函数时再建
+│   ├── LmToolsTests/               # M2 写出第一个纯函数时再建
 │   ├── Config/                        # Base/Debug/Release.xcconfig、Secrets.xcconfig(不入库)、Info.plist(局部)
 │   ├── build-dmg.sh                   # 只有路径 B
 │   ├── brand-icons.swift              # 品牌图标生成（AppIcon + 菜单栏剪影，D1 原创角色「探头」）
@@ -71,7 +71,7 @@ kitty-tools-macos/                     # worktree，分支 macos-native
 
 **Tauri 代码的去留**：在本分支上不改、不删，也不 merge master。
 - 本方案的 path:line 引用以分支里的 `ee615b3` 快照为准。
-- 需要看 Tauri 的最新行为或旧规则原文，直接读 master 工作区：`/Users/yy/Desktop/yy/Codes/Tauri/kitty-tools/src-tauri/...`、`/Users/yy/Desktop/yy/Codes/Tauri/kitty-tools/.cursor/rules/...`。
+- 需要看 Tauri 的最新行为或旧规则原文，直接读 master 工作区：`/Users/yy/Desktop/yy/Codes/Tauri/lm-tools/src-tauri/...`、`/Users/yy/Desktop/yy/Codes/Tauri/lm-tools/.cursor/rules/...`。
 
 **本分支 `.gitignore` 的改动**：
 ```
@@ -166,8 +166,8 @@ npx skills add avdlee/swiftui-agent-skill -s swiftui-expert-skill -g -a claude-c
 3. **并发红线**：默认 MainActor；只有 §4 列出的 3 类工作可以用 `@concurrent`；禁止 `Task.detached`、`@unchecked Sendable`、`nonisolated(unsafe)`（C 全局变量除外，且必须加注释），禁止到处写 `DispatchQueue`。以 Xcode 自带的 `Swift-Concurrency-Updates.md`（绝对路径）为准。
 4. **风格**：Swift API 设计规范；`xcrun swift-format lint --strict` 是唯一的格式标准；日期统一用 `Date.FormatStyle`；单行文本用 `lineLimit(1)` + `.truncationMode(.tail)`。
 5. **剪贴板写入**：自己写剪贴板一律经过 `Paster.write`，它负责记下 changeCount 并加上 `org.nspasteboard.TransientType`（2026-09-26 改：只有划词还原加 TransientType）。
-6. **签名**：固定 `DEVELOPMENT_TEAM`，用 Apple Development 自动签名，禁止「Sign to Run Locally」；ID 见 D5；用 `codesign -d -r-` 自检；授权卡住时执行 `tccutil reset Accessibility com.yy.kitty-tools.native.dev`。
-7. **发版**：改 `MARKETING_VERSION` 必须在 `macos/KittyTools/Resources/changelog.json` 追加条目，type 只允许 feat / fix / perf / ui；tag 用 `macos-v*`；发到本仓库 github.com/YyAdnBug/kitty-tools，正式 release、标 latest，附 DMG 和 `_arm64.zip`（2026-09-27 起，详见 `build-dmg.sh` 头部注释）。
+6. **签名**：固定 `DEVELOPMENT_TEAM`，用 Apple Development 自动签名，禁止「Sign to Run Locally」；ID 见 D5；用 `codesign -d -r-` 自检；授权卡住时执行 `tccutil reset Accessibility com.xiaoyi.lm-tools.dev`。
+7. **发版**：改 `MARKETING_VERSION` 必须在 `macos/LmTools/Resources/changelog.json` 追加条目，type 只允许 feat / fix / perf / ui；tag 用 `macos-v*`；发到本仓库 github.com/xiaoyi0523/Lm-Tools，正式 release、标 latest，附 DMG 和 `_arm64.zip`（2026-09-27 起，详见 `build-dmg.sh` 头部注释）。
 8. 用中文回答；commit 格式 `<type>: <description>`。
 
 **按需技能**：等对应里程碑结束、真的踩过坑之后再写。`SKILL.md` 只写触发描述和红线，`rule.mdc` 是指向 `.cursor/rules/mac-*.mdc` 的符号链接。
@@ -306,7 +306,7 @@ npx skills add avdlee/swiftui-agent-skill -s swiftui-expert-skill -g -a claude-c
 ## 6. 数据与配置迁移
 
 **新存储位置**：
-- 数据目录：`~/Library/Application Support/com.yy.kitty-tools.native/`（Debug 版用 `.native.dev`，与 Release 数据隔离），里面放 `kitty.sqlite3`（WAL 模式）和 `images/{id}.png`。
+- 数据目录：`~/Library/Application Support/com.xiaoyi.lm-tools/`（Debug 版用 `.native.dev`，与 Release 数据隔离），里面放 `lm.sqlite3`（WAL 模式）和 `images/{id}.png`。
 - 偏好：UserDefaults 域 = bundle id，键名和旧版一样用 camelCase。`aiServices` 去掉 apiKey 后，以 JSON 存在 UserDefaults。
 - 密钥：钥匙串 generic password，service 为 bundle id，account 如下表。用传统的文件型登录钥匙串：条目的保护来自 ACL（绑定签名要求），默认不同步到 iCloud。**不设 `kSecAttrAccessible`**：在 macOS 上它只对 data protection keychain 或可同步条目生效。D7 已定不公证，暂不切换到 data protection keychain（需要 access group 和 provisioning profile）。
 
@@ -335,16 +335,16 @@ CREATE TABLE clip_groups(id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at INT
 -- translate_history 与旧表完全一致，包括 UNIQUE(source_text, target_lang) 和时间索引
 ```
 
-**旧数据到新存储的对应关系**（旧目录：`~/Library/Application Support/com.yy.kitty-tools/`）：
+**旧数据到新存储的对应关系**（旧目录：`~/Library/Application Support/com.xiaoyi.lm-tools/`）：
 
 | 旧 | 新 | 处理方式 |
 |---|---|---|
 | `app_config.sqlite3` 里的 `app_config.payload`（camelCase JSON）→ **M4** | UserDefaults + 钥匙串 | 用 `JSONDecoder` 解码，结构体里只定义白名单字段：<br>• 导入：`clipboard*`（热键和 `clipboardDisableTextSelection` 除外）、`sourceLang`/`targetLang`、`bidirectional*`、`autoCopy`、`floatingPinned`、`translateClipboardMonitor`、`translateDeleteNewline`、`translateHistory*`、`theme`、`zhipu.textModel`；`translateServiceEnabled` / `translateServiceOrder` 以旧值为准，全部服务 id 和 `ai:*` 都保留。<br>• `aiServices` 照搬 `config.rs:1259-1286` 的规范化：丢弃非法或重复 id，未知协议当 openai，空名改成「AI 服务」；`deepl.apiType`、`deepl.deeplxUrl`、`microsoft.region` 等非密钥字段进 UserDefaults。<br>• `launchOnStartup=true` 要调用 `SMAppService.mainApp.register()`，只写偏好不生效。<br>• **不导入**：所有热键（原生用自己的默认值）、`lastSeenVersion`、`firstRun`、`floatingWindowX/Y`、`selectionTranslateProvider`、主题 preset 类字段。<br>• 旧的扁平格式和 snake_case 格式不支持，遇到时提示用户先启动一次 Tauri v0.1.13 |
-| `kitty-settings.db` 的 `clipboard_history`，LEFT JOIN `clipboard_image_ocr` 和 `clipboard_rich_text`，**只取** `favorited=1 OR kind='snippet' OR group_id IS NOT NULL` → M6 | `clip_items` | 逐行按 §5.1 的去重键（text 比内容、file 比路径、image 比新算的 hash）查找已有条目：有则合并（收藏取 OR、备注取非空、kind 取 snippet 优先、分组取非空、时间取较新），无则按原 id 和原时间插入。`type` 不是 text/image/file 的归为 text |
+| `lm-settings.db` 的 `clipboard_history`，LEFT JOIN `clipboard_image_ocr` 和 `clipboard_rich_text`，**只取** `favorited=1 OR kind='snippet' OR group_id IS NOT NULL` → M6 | `clip_items` | 逐行按 §5.1 的去重键（text 比内容、file 比路径、image 比新算的 hash）查找已有条目：有则合并（收藏取 OR、备注取非空、kind 取 snippet 优先、分组取非空、时间取较新），无则按原 id 和原时间插入。`type` 不是 text/image/file 的归为 text |
 | `clipboard_groups` → M6 | `clip_groups` | 按 id `INSERT OR IGNORE`；和已有分组同名的并入已有分组（映射 group_id） |
 | `translate_history` → M6 | `translate_history` | 全部导入，保留旧行的收藏：<br>`INSERT OR IGNORE INTO translate_history SELECT … FROM old.translate_history;`<br>`UPDATE translate_history SET favorited=1 WHERE favorited=0 AND EXISTS (SELECT 1 FROM old.translate_history o WHERE o.favorited=1 AND o.source_text=translate_history.source_text AND o.target_lang=translate_history.target_lang);` |
 | `clipboard_images/{id}.kchi`（只处理被导入条目的） → M6 | `images/{id}.png` | 文件以 PNG 签名开头就直接复制，并对这些字节算 SHA256 作为新 hash。本机 95 个全是 PNG（已核实），所以不写 KCH 解析；不是 PNG 的，连同那一行一起跳过，并在导入结果里计数 |
-| 普通历史、`*.preview-*.png`、`settings` 表、`~/Library/Caches/com.yy.kitty-tools/`、WebKit localStorage | 丢弃 | 普通历史见 D9 |
+| 普通历史、`*.preview-*.png`、`settings` 表、`~/Library/Caches/com.xiaoyi.lm-tools/`、WebKit localStorage | 丢弃 | 普通历史见 D9 |
 | 启动器和截图相关文件 | 暂不处理 | Phase 2/3 再导入 |
 
 **导入流程**（「设置 › 通用」里只有一个「从旧版导入」按钮，可以重复执行；不做首启提示横幅）：
@@ -376,13 +376,13 @@ CREATE TABLE clip_groups(id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at INT
 - `macos/PLAN.md`：本方案原文。
 
 **验收标准**
-1. `xcodebuild -project macos/KittyTools.xcodeproj -scheme KittyTools build` 成功，而且没有任何 warning。
-2. `xcodebuild -project macos/KittyTools.xcodeproj -scheme KittyTools -configuration Release -showBuildSettings | grep -E '^ *(SWIFT_VERSION|MACOSX_DEPLOYMENT_TARGET|ENABLE_APP_SANDBOX|SWIFT_DEFAULT_ACTOR_ISOLATION) ='` 依次输出 6.0 / 15.0 / NO / MainActor；`vtool -show-build <app>/Contents/MacOS/<exe>` 显示 minos 15.0。
-3. `xcrun swift-format lint --strict -r macos/KittyTools` 没有输出。
+1. `xcodebuild -project macos/LmTools.xcodeproj -scheme LmTools build` 成功，而且没有任何 warning。
+2. `xcodebuild -project macos/LmTools.xcodeproj -scheme LmTools -configuration Release -showBuildSettings | grep -E '^ *(SWIFT_VERSION|MACOSX_DEPLOYMENT_TARGET|ENABLE_APP_SANDBOX|SWIFT_DEFAULT_ACTOR_ISOLATION) ='` 依次输出 6.0 / 15.0 / NO / MainActor；`vtool -show-build <app>/Contents/MacOS/<exe>` 显示 minos 15.0。
+3. `xcrun swift-format lint --strict -r macos/LmTools` 没有输出。
 4. 运行 Debug 版：菜单栏出现图标，Dock 没有图标；「关于」面板是中文。
-5. `codesign -d -r- <Debug.app>` 的输出里包含 `anchor apple generic` 和 `com.yy.kitty-tools.native.dev`，而不是 cdhash。
-6. `macos/build-dmg.sh` 产出 `Kitty Tools Native_0.0.1_arm64.dmg`，`lipo -archs` 输出 `arm64`，`hdiutil verify` 通过。
-7. **模拟真实下载**：本机生成的 DMG 没有隔离属性，Gatekeeper 不会评估它，直接测等于没测。先执行 `xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" "$DMG"`（或者从本仓库的 GitHub release 用 Safari 下载），再挂载、拖进 Applications。`spctl -a -vvv -t exec "/Applications/Kitty Tools Native.app"` 应显示 rejected；到系统设置点「仍要打开」后能正常启动。
+5. `codesign -d -r- <Debug.app>` 的输出里包含 `anchor apple generic` 和 `com.xiaoyi.lm-tools.dev`，而不是 cdhash。
+6. `macos/build-dmg.sh` 产出 `Lm Tools Native_0.0.1_arm64.dmg`，`lipo -archs` 输出 `arm64`，`hdiutil verify` 通过。
+7. **模拟真实下载**：本机生成的 DMG 没有隔离属性，Gatekeeper 不会评估它，直接测等于没测。先执行 `xattr -w com.apple.quarantine "0081;$(printf %x $(date +%s));Safari;" "$DMG"`（或者从本仓库的 GitHub release 用 Safari 下载），再挂载、拖进 Applications。`spctl -a -vvv -t exec "/Applications/Lm Tools Native.app"` 应显示 rejected；到系统设置点「仍要打开」后能正常启动。
    - 注：开发机 Gatekeeper 已关闭（`spctl --status` = assessments disabled，M0 实测），本机一律 accepted；这条只能在开着 Gatekeeper 的 Mac 上验证。
 8. 在 worktree 里新开一个会话：只加载了 `mac-native`，没有加载 Tauri 规则；`claude mcp list` 能看到 sosumi；swiftui-expert-skill 可用。
 
@@ -410,7 +410,7 @@ CREATE TABLE clip_groups(id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at INT
    - 锁屏后普通历史被清空，收藏保留。
 3. **App Nap**：App 空闲 10 分钟以上、没有任何窗口可见时，1 秒内依次复制 A、B、C，三条都要入库。漏了就在采集开启期间持有 `ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason:)`（关闭采集时 end），然后重测第 4 条里的空闲 CPU。
 4. 性能：塞入 5000 条后，启动加载少于 300ms（用 `os.Logger` 计时）；在主线程搜索 5000 条时输入不卡顿（卡了才把搜索挪到 `@concurrent`）；空闲时 CPU 占用低于 1%；复制一张 20MP 图片时界面不卡顿。
-5. **剪贴板隐私实测**：`defaults write com.yy.kitty-tools.native.dev EnablePasteboardPrivacyDeveloperPreview -bool yes` 后，确认只读 `changeCount` 和 `types` 是否会触发弹窗、读内容时的弹窗表现，以及四种 `accessBehavior` 取值下通用页卡片是否正确。重置用 `tccutil reset Pasteboard com.yy.kitty-tools.native.dev`（这个 service 名同样要实测）。实测结论写进 §9 和 `mac-clipboard` 技能。
+5. **剪贴板隐私实测**：`defaults write com.xiaoyi.lm-tools.dev EnablePasteboardPrivacyDeveloperPreview -bool yes` 后，确认只读 `changeCount` 和 `types` 是否会触发弹窗、读内容时的弹窗表现，以及四种 `accessBehavior` 取值下通用页卡片是否正确。重置用 `tccutil reset Pasteboard com.xiaoyi.lm-tools.dev`（这个 service 名同样要实测）。实测结论写进 §9 和 `mac-clipboard` 技能。
 
 ### M3：剪贴板界面全部功能 + 设置窗
 **交付物**：面板界面、筛选、分组管理、键盘操作、多选、各种对话框、预览；`SettingsWindow`、`HotKeyRecorder`、剪贴板 Tab、快捷键 Tab。结束时写 `mac-clipboard` 技能。
@@ -434,7 +434,7 @@ CREATE TABLE clip_groups(id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at INT
 5. 从翻译浮窗的齿轮打开设置窗，Safari 在前台时设置窗也在最前面。
 6. 没有辅助功能授权时，划词会给出引导卡片。
 7. 本机 Ollama（127.0.0.1）能调通；局域网上的大模型也能调通（第一次会弹一次本地网络授权）。
-8. 从本机真实旧配置导入：已有的 AI 实例能直接翻译；百度、有道的凭据出现在钥匙串里；`defaults read com.yy.kitty-tools.native.dev` 的输出里没有任何密钥。
+8. 从本机真实旧配置导入：已有的 AI 实例能直接翻译；百度、有道的凭据出现在钥匙串里；`defaults read com.xiaoyi.lm-tools.dev` 的输出里没有任何密钥。
 
 ### M5：其余 7 家服务和翻译设置 Tab
 **交付物**：百度、有道、Google、DeepL / DeepLX、微软、火山、腾讯；翻译设置 Tab 全部功能；这些服务的凭据导入。
@@ -442,7 +442,7 @@ CREATE TABLE clip_groups(id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at INT
 **验收标准**
 1. 有真实密钥的服务（本机：百度、有道、AI 实例）「验证连接」能返回示例译文；微软免 Key 路径直接实测；其余没有密钥的服务如果你能提供测试 Key 就实测，否则只靠第 2 条单测。
 2. 用厂商文档里的示例数据写的签名单测通过：百度 MD5、有道 v3、火山 HMAC-SHA256、腾讯 TC3；DeepL 源/目标语言码映射单测通过。
-3. `log show --predicate 'subsystem == "com.yy.kitty-tools.native.dev"'` 的输出里找不到任何密钥。
+3. `log show --predicate 'subsystem == "com.xiaoyi.lm-tools.dev"'` 的输出里找不到任何密钥。
 
 ### M6：旧数据导入、收尾、发布 0.1.0
 **交付物**：`LegacyImport` 的数据部分；通用页（权限卡片、剪贴板访问卡片、导入按钮）；开机自启；关于页和更新日志；0.1.0 发布（2026-09-27 起：本仓库正式 release，见 §8.5）。
@@ -451,7 +451,7 @@ CREATE TABLE clip_groups(id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at INT
 1. 用本机真实旧数据导入：导入结果里「新增 + 合并 + 跳过」= 旧库 `SELECT count(*) FROM clipboard_history WHERE favorited=1 OR kind='snippet' OR group_id IS NOT NULL`；收藏、片段、分组、备注都在，图片能预览；翻译历史里旧库的收藏仍是收藏；第二次导入全部计入「合并」，不产生重复。
 2. Tauri 已退出时导入成功；Tauri 运行中导入也成功，或者明确提示「请先退出旧版」，不会导进半截数据。
 3. 导入前后，旧库文件（含 `-wal`、`-shm`）的 mtime 不变。
-4. `security find-generic-password -s com.yy.kitty-tools.native -a baidu.secret` 能找到条目；`defaults read com.yy.kitty-tools.native` 的输出里没有任何密钥。
+4. `security find-generic-password -s com.xiaoyi.lm-tools -a baidu.secret` 能找到条目；`defaults read com.xiaoyi.lm-tools` 的输出里没有任何密钥。
 5. 在另一台机器或另一个 macOS 15 用户账户上，从本仓库的 GitHub release 下载 DMG 全新安装，首次启动流程能走通。
 6. ~~GitHub prerelease 发布后，在 master 工作区运行 `pnpm release:verify` 仍然通过。~~（2026-09-27 废止：原生版发在本仓库，不碰 Tauri 仓库）
 
@@ -474,7 +474,7 @@ CREATE TABLE clip_groups(id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at INT
 | App Nap | 空闲时 timer 被降频，连续快速复制可能漏条 | M2 实测，漏了再持有 `beginActivity` |
 | 旧库导入 | WAL 库只读打开失败；Tauri 运行中复制可能拿到写到一半的副本 | 复制到临时目录后读写打开，`PRAGMA quick_check` 不通过就中止并提示先退出旧版（§6） |
 | Gatekeeper | 没有 Developer ID，第一次安装要手动放行 | D7 长期如此；发布说明固定写「仍要打开」和 `xattr` 两种做法；之后走 App 内更新（D8）不用再放行 |
-| ~~Tauri 更新被影响~~ | 2026-09-27 起原生版发在自己的仓库（YyAdnBug/kitty-tools），不再影响 Tauri 仓库的 latest | 本仓库正常标 latest |
+| ~~Tauri 更新被影响~~ | 2026-09-27 起原生版发在自己的仓库（xiaoyi0523/Lm-Tools），不再影响 Tauri 仓库的 latest | 本仓库正常标 latest |
 | ATS 与本地网络隐私 | http 地址被 ATS 拦截；访问局域网 LLM 时弹授权 | 设置 `NSAllowsArbitraryLoads` 和 `NSLocalNetworkUsageDescription`；127.0.0.1 不受影响 |
 | Swift 6 严格并发和 C API（Carbon、AX、sqlite3） | 编译报错一大片 | 和 C 交互的代码只放在 `HotKeyCenter`、`Database`、`SelectionReader` 三个类型里；主线程回调里用 `MainActor.assumeIsolated`；禁止用 `@unchecked Sendable` 糊过去 |
 | LSUIElement 应用的设置窗 | 窗口被压在其它 App 后面；固定的浮层盖在设置窗上面 | 先收起两个浮层，再切 `.regular` 并 `activate()`；macOS 14 起激活是协作式的，M3/M4 从三个入口实测，不行就退回 `activate(ignoringOtherApps:)` |
@@ -532,14 +532,14 @@ CREATE TABLE clip_groups(id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at INT
 
 
 ## 附录：用户决策记录（2026-09-24）
-- 分支：独立 worktree `../kitty-tools-macos`，分支 `main`（原名 `macos-native`，2026-09-27 改名），基于 master `ee615b3`。
+- 分支：独立 worktree `../lm-tools-macos`，分支 `main`（原名 `macos-native`，2026-09-27 改名），基于 master `ee615b3`。
 - 签名：Apple Development，Team `HTX9F4KG39`（证书 2027-06-10 到期，续期后在 Xcode 里重新生成即可，签名要求不变）。
 - 公证：长期不公证（D7）。
 - 翻译服务：全部迁移（D11）。
 - CPU 架构：只支持 Apple 芯片（arm64），应用基本自用（D10）。
 - 其余决策点按推荐执行。
 - 启动器系统命令（2026-09-27，推翻 D2）：Alfred 的 18 个全做、锁屏用系统私有函数、只确认不可撤销的、中文名 + Alfred 关键词（四项都按推荐）。
-- 2026-09-28 体检拍板（方案页 https://claude.ai/artifact/1KuAQRafw2E3QYAM4LULFR ，用户「全部按推荐」）。第 1 批外壳基础与全局：A9 固定只管点别处不收起，Esc / ⌘W / 再按热键一律收起，剪贴板、启动器也认 ⌘W，剪贴板 ⌘P 切换固定，删掉设置里的「点击面板外部时关闭」；A15 输入翻译默认 ⌥T；A29 更新后不开设置窗，改弹刘海岛「已更新到 x」+ 摘要；A30 本 App 生成的新文字写剪贴板时同时记进历史（`Paster.write(string:record:)`），历史里取出的、划词还原、面板里的色值块不记；B15 ⌘, 直达对应设置页；B17 卡片表面 `CardSurface` + `Style.inputFill`，卡片一律不加阴影；B29 `Style.copiedHold` 1.2 s；B30 `Shell/HoverTracker` 共用；B44 识字 text.viewfinder、截图翻译 translate；B48 录制拒绝通用编辑键并播报；B49 剪贴板访问改 PermissionRow；B50 主菜单关于 / 帮助、「退出 Kitty Tools」；B51 侧栏翻译在截图前、「登录时打开」「欢迎引导」；B52 菜单通知改 selector 观察者；B53 发丝线增强对比度 1 pt（`Hairline` / `hairlineBorder`）；B54 主按钮 `BrandButtonStyle`、速查表「完成」= ↩；B55 静默替换取词后先看取消；D20 引导第二屏加「登录时自动打开」勾选框（默认勾）。
+- 2026-09-28 体检拍板（方案页 https://claude.ai/artifact/1KuAQRafw2E3QYAM4LULFR ，用户「全部按推荐」）。第 1 批外壳基础与全局：A9 固定只管点别处不收起，Esc / ⌘W / 再按热键一律收起，剪贴板、启动器也认 ⌘W，剪贴板 ⌘P 切换固定，删掉设置里的「点击面板外部时关闭」；A15 输入翻译默认 ⌥T；A29 更新后不开设置窗，改弹刘海岛「已更新到 x」+ 摘要；A30 本 App 生成的新文字写剪贴板时同时记进历史（`Paster.write(string:record:)`），历史里取出的、划词还原、面板里的色值块不记；B15 ⌘, 直达对应设置页；B17 卡片表面 `CardSurface` + `Style.inputFill`，卡片一律不加阴影；B29 `Style.copiedHold` 1.2 s；B30 `Shell/HoverTracker` 共用；B44 识字 text.viewfinder、截图翻译 translate；B48 录制拒绝通用编辑键并播报；B49 剪贴板访问改 PermissionRow；B50 主菜单关于 / 帮助、「退出 Lm Tools」；B51 侧栏翻译在截图前、「登录时打开」「欢迎引导」；B52 菜单通知改 selector 观察者；B53 发丝线增强对比度 1 pt（`Hairline` / `hairlineBorder`）；B54 主按钮 `BrandButtonStyle`、速查表「完成」= ↩；B55 静默替换取词后先看取消；D20 引导第二屏加「登录时自动打开」勾选框（默认勾）。
 - 2026-09-28 体检拍板（同一方案页，用户「全部按推荐」）第 2 批剪贴板数据与模型：A1 分组并进收藏（收藏 = 默认收藏夹，分组 = 命名收藏夹，保留规则只剩收藏 ∨ 片段；启动时迁移已归组的置收藏、`clip_groups` 加 `position`；⌘D 取消收藏同时移出收藏夹；删收藏夹不确认、条目留在收藏、⌘Z 可撤；管理收藏夹改键盘列表、拖动排序、24 字拦住不截断；取消收藏后超期的底栏提示、收起面板才清）；A2 删除进撤销栈、⌘Z 连撤，收起 / 退出时才提交，再复制同内容拿回原条目，撤销后播报；A3 备注所有条目都能写、取消收藏不清、不影响保留、单行对话框；A4 只留「保留普通历史」（1 天 / 1 周 / 1 个月 / 3 个月 / 1 年 / 永久，默认 1 周）+ 图片兜底（只算普通图片）；A5 格式总是采集，「默认粘贴为纯文本」开关，⌥↩ 反过来；A6 搜索只过滤、始终按天分组；A7 占位符 {time} {datetime} {weekday} {uuid} {clipboard:N}；A8 ⌘C 收起面板时置顶；A11 排除 App 改 bundle ID 列表；B1 合并粘贴展开片段；B2 图片预算只算普通图片；B3 多选文件一次粘、依次粘贴按复制先后补换行、动词一个函数给；B4 补 5 种隐私标记；B5 补 7 种密钥格式；B6 来源先读来源标记、通用剪贴板记「其他设备」；C1 移出片段；D4 菜单栏「暂停记录剪贴板」（不存盘）。实现时的一处取舍：备注输入框占位按实际行为写「搜索时能搜到」（方案原文「搜索时优先命中」和 A6 只过滤冲突）；「移出收藏夹」留在默认收藏，超期提示只在取消收藏 / 移出片段时出现。
 - 2026-09-28 体检拍板（同一方案页，用户「全部按推荐」）第 3 批剪贴板面板交互：A10 JSON 默认美化，一次呼出里点过「原文」就一直原文、收起面板复位（美化结果按条目缓存）；B7 条目从列表消失后选中挪到下一条（`changingList`），⌘Z 后选中回来的那批最靠前的；B8 勾选随搜索 / 筛选 / 删除裁剪成看得见的，底栏计数和批量操作只对它们；B9 右键 / ⌘Y 页脚「复制」只复制被点的那条；B10 菜单开着时 ⌘ 键做了才收起，过滤框有字时 ⌘⌫ ⌘A ⌘V ⌘X ⌘Z 交给过滤框；B11 ⌘Y 里 ⌘C 只拷纯文本、经 `Paster.write(string:record:)` 记成无来源的新条目，大卡不跳；B12 右键菜单和 ⌘K 共用 `actions(for:targets:)`；B13 打开链接 / 文件、在访达中显示先收起（固定着不收）再后台打开；B14 ⌘T 翻译；B16 底栏提示和色值块复制主动播报；B18 编辑正文清掉链接缓存；C2 编辑 / 新建片段空白或没改动时保存置灰、提示只说相关的、新建片段加可选名称（存成备注）；C3 ActionMenu 分节（0.5 pt 发丝线，上下各 4 pt）+ 一级子列表「移到收藏夹 ›」，多选底栏「收藏夹…」打开同一份列表；C4 三个动作菜单共用 `ActionMenu.filter`（子串 + 中文标题拼音前缀）；D1 图片钉到屏幕（像素 ÷ 屏幕倍率，超 80% 缩小，鼠标所在屏中央，多张错开 24 pt）；D2 文件打开 ⌘O / 在访达中显示 ⌘R / 拷贝路径 ⌥⌘C、链接打开 ⌘O，⌘Y 页脚第 3 个胶囊按类型；D3 行拖到别的 App（AppKit 拖放会话，拖勾选项之一 = 全部勾选项，不算粘贴）。实现时的取舍：子列表那一行叫「移到收藏夹」、行尾 ›，不再加「…」（HIG：打开子菜单的项不写省略号，右键里是同名子菜单）；一个收藏夹都没有时第一级直接是「放进新收藏夹…」（进子列表只有一行没意义）；只勾一条时 ⌘K 和 ⌘E ⌘T ⌘O ⌘R 对着那一条（原来「有勾选就只给批量操作」，一条时没有对象歧义）；替代粘贴 / 复制为纯文本只给带格式的文本或多条；拖出用 AppKit 会话而不是 SwiftUI `onDrag`（一次只给得出一个 NSItemProvider，拖不了多个勾选项和一条里的多个文件）；「拷贝路径」同 ⌘C，面板开着时列表不动、收起时才记成新历史（A8）；⌘Y 里 ⌘C 按审查建议直接记（大卡开着选中不跳）。
 - 2026-09-28 体检拍板（同一方案页，用户「全部按推荐」）第 4 批翻译：A12 复制即译静默跳过网址、路径、纯数字 / 符号、超长、目标自动时的第一语言；A13 设置 › 翻译「浮窗位置」跟随鼠标（默认）/ 上次位置（`OverlayPanel.present(anchor:)`）；A14 输入翻译热键是开关、再打开保留上次的原文和结果（原文全选）、中断的卡片重跑；A16 划词没取到文字时占位换成说明 + 播报；A17 智谱第二档换免费纯文本 glm-4.7-flash（查智谱开放文档：它在「免费模型」目录、纯文本、能关思考，2026-01 替代 GLM-4.5-Flash），旧的 glm-4.6v-flash 回落 glm-4-flash；A18 历史保留 1000 / 5000 / 不限（默认 5000）；A19 只有复制即译带来的原文不自动复制；A31 收藏全 App 统一 ⌘D，翻译浮窗和翻译历史的 ⌘S 不再响应；A32 识字和翻译共用一套分段接行（`OCR.paragraphs` 按行框间距 > 1.2 倍中位行高、或句末标点且短于中位行宽 80% 断段，换栏也断；`OCR.joiningLines` 纯文本按空行分段），截图翻译总是按段（段间空一行），识字设置改名「识字后把同一段里的换行接起来」；B19 截断检测；B20 自家浮层里的 ⌘C 不触发复制即译、来源记本 App，同一段不重翻；B21 内置服务可删、「+」加回；B22 历史分页 + 缓存；B23 收起停朗读、挑高音质声线；B24 百度 / 有道错误码译成中文；B25 「思考中」扫光 + 重译正文交叉淡变 0.18 s；B26 语言胶囊互换（glide）；B27 模型框下拉列服务端模型（`textInputSuggestions`）、进页自动取、↻ 重取；B28 设置 › 翻译加「清空翻译历史…」；C5 错误卡分配置（橙、只给打开设置、直达服务详情页）/ 网络与服务（红、重试，自建 AI 另给打开设置）；C6 历史 ⌘K（`ActionMenu`，右键同一份）、「⋯」菜单能导出；D15 「+ › AI 服务」厂商预设；D16 系统翻译只做文档验证，结论见 §10 D5（不做）。A20、A21 保持现状。实现时的取舍：思考信号用流里的空串（只在推理字段或 `<think>` 段里发，开头 role 那一段的空 content 不发），不改流的元素类型；截断在流结束时先给半截、再抛 `TranslateError.truncated`，静默替换因此照常报错不粘；配置类错误的字用默认色、只有钥匙是橙色（橙字在浅色卡底上对比度不够，同剪贴板底栏的警告）；智谱 `max_tokens` 仍按 mac-translate §3 固定 1024（glm-4.7-flash 文档写最大输出 128K，但没联网实测前不改，截断至少看得见了）；「浮窗位置」只记用户拖过 / 拖宽过的位置（`setFrameAutosaveName` 连跟随鼠标摆的位置也记，改成收起时比对后手动存）；内置服务从「+」加回来直接启用（删之前的密钥还在）、AI 服务等测试连接成功再自动启用；历史 ⌘K 的「导出」是一级子列表（全部 / 只收藏 × CSV / Anki TSV）。评审修复：不带锚点出现（输入翻译、「上次位置」）回到用户拖到的位置（`userFrame`），不再用上次跟随鼠标弹出的位置，直接 `orderOut` 收起的也在下次出现前补记拖动；自家浮层里的复制改在复制那一刻记 `Paster.panelCopyChangeCount`（轮询时看 key 窗口会在「复制后马上 Esc」「别处复制后马上呼出浮层」时判反，后者还会绕过排除的 App），来源标记优先于「自家窗口」；两个语言胶囊合成同一种视图，互换时才会滑到对方位置（分支不同只会原地淡变）；卡片标题的智谱模型名走回落后的值。
@@ -547,7 +547,7 @@ CREATE TABLE clip_groups(id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at INT
 - 2026-09-28 体检拍板（同一方案页 https://claude.ai/artifact/1KuAQRafw2E3QYAM4LULFR ，用户「全部按推荐」）第 6 批启动器·新功能：D6 网址 / 书签 / 历史 / 网页搜索行换成网站图标（不联网：本机 Chrome 的 Favicons 库 → 剪贴板链接预览取到的 → 青色地球色块；样式同 `ServiceTile`；设置 › 网页搜索列表同用；PLAN 不迁清单去掉「网站图标」）；D8 设置 › 启动器「浏览器书签」改名「浏览器书签与历史」，Chrome 下「也搜浏览历史」（默认关，最近 3000 条常去的页面，排在书签后、不重复）；D9 系统设置面板直接搜到、↩ 跳到对应页；D11 计算器单位换算（`Measurement`）、进制、千分位（⌘K 复制原始数字），汇率不做；D12 kill 进程 / 端口（↩ SIGTERM、⌘↩ SIGKILL 要上膛）。实现时的取舍：浏览历史最多列 5 行、不算本地结果（只有历史匹配上时兜底搜索照样在最后，免得常去的页面把「用 Google 搜」挤掉）；读 History 放进程外（`sqlite3`，刚克隆的库冷缓存在进程里读要 140 ms），网站图标每种开头只看 4 条映射在主线程查（8 个主机 12 ms）；系统设置面板「能跳到」先按 Info.plist 里系统自己声明的 `allowsXAppleSystemPreferencesURLScheme` 判断，逐个打开核对留到真机（§12 第 6 批第 3 条列全 45 个，评审指出推荐原文要求逐个核对，D9 状态记为「待逐个核对」）；面板身份按目录认、不按网址开头（评审修复：以前自建的 x-apple.systempreferences: 快捷链接收藏会被当成面板还原不出来而删掉）；五个只在特定情况出现的面板按名单不列；电池面板没有中文显示名，按机型叫法两个都写（「能耗 / 电池」，判断有没有电池要 IOKit，不在 C API 白名单里）；单位换算 ↩ 粘贴带单位（「6.2137 mi」，写回还能接着换算），「复制原始数字」只给数；kill 的进程列表按「监听端口 → 非系统目录 → 内存」排，系统服务不隐藏（照样能搜到、结束，↩ 不另确认：ps -U 按真实用户列，loginwindow 列不到，列得到的系统服务都由 launchd 重新拉起；评审提的「系统进程 ↩ 也上膛」没采纳，和拍板的「↩ SIGTERM 不确认」冲突），loginwindow 按路径再挡一道，本 App 起的 ps / lsof 按父进程去掉；「kill :」只按端口筛。
 - 2026-09-28 体检拍板（同一方案页 https://claude.ai/artifact/1KuAQRafw2E3QYAM4LULFR ，用户「全部按推荐」）第 7 批截图：A28「另存为」不再改 ⌘S 快速保存的目录（存储面板自己记住上次的文件夹），设置 › 截图「快速保存到」显示文件夹图标和名字、能恢复默认；B40 长截图时和选区相交的钉图不接鼠标、淡到 0.3，结束放回，常驻缩略图收走；B41 截图家族统一「拷贝 / 存储到「桌面」/ 另存为…」；B42 长截图到底 / 到顶 / 最长不再橙色抖动，只有对不上抖，缺授权 / 出错橙字不抖，状态变了播报；B43 选区太矮时提示原因；B45 钉图可被 VoiceOver 读到、有自定义动作；B46 矮缩略图的图标按钮有名字；B47 多屏冻结帧同时截；C9 钉图 ⌘S 快速保存、⇧⌘S 另存为，右键菜单「拷贝 / 存储到「桌面」/ 另存为… / 透明度 / 原始大小 / 关闭」；D17 钉图右键「识字并拷贝 O」「翻译」，钉图是 key 时按 O 也行；D18 设置 › 截图「截图后在屏幕角落留缩略图」（默认开，关掉后卡片只闪一下）。补充拍板：A28、C9、D17、D18 按审查建议；B41 文案统一「拷贝 / 存储到「X」/ 另存为…」；C9 和 B41 一起改钉图右键菜单，D17 的识字 / 翻译加进同一个菜单，速查表钉图组同步。
 - 2026-09-29 体检收尾（用户「继续第8批」，承接 2026-09-28「全部按推荐」）：版本 0.2.0，更新日志写进系统命令和 7 批里用户看得见的变化（默认值改变单独写明），0.1.0 条目是当时发布的内容、不改；收尾审查属实的问题全部修掉（历史 → 开菜单、清空后不能撤回、启动器预览时提示走岛、长截图收走剪贴板大卡、打开设置不推错页、翻译浮窗复制 / 收藏播报、菜单栏与启动器共用 MenuExtra、底栏提示 / 输入框焦点环 / 选中描边 / 播报 / 按天标题 / 存储叫法 / 导出菜单各收成一处），规则、PLAN §2 §4 §10 §12 按代码现状改。
-- 2026-09-29 体检后新增第 9 批（用户原话「加个新功能，就是可以隐藏状态栏的图标」「状态栏的图标可以展示彩色和现在这种形式，彩色就是现在的 app 的应用图标」，并给了截图说明彩色 = 程序坞 / 访达里那张完整的 App 图标；按推荐）：M1 设置 › 通用新增「菜单栏」组，「在菜单栏显示图标」默认开，关掉只是 `NSStatusItem.isVisible = false`，不确认、不弹岛；隐藏后再打开一次 App（访达 / 启动器）走 `applicationShouldHandleReopen` 回设置，启动器内置动作补「退出 Kitty Tools」（菜单里的退出改成同一个 `MenuExtra.quit`）；behavior 没有 `.removalAllowed`，不做反向同步。M2「图标样式」单色（默认，模板剪影）/ 彩色（App 图标 1024 px 大图裁掉留白和阴影、只留主体，预先画成 16 pt @1x / @2x，不用 16 / 32 px 简化剪影）；分段控件塞不进图，改在左边放 1:1 实时预览。评审修复：「退出 Kitty Tools」同分时排在系统命令和 App 后面（`LauncherMatch.priority` 按条目算）、不记使用；同 bundle id 另一份拷贝被打开时对旧实例的包再 open 一次（发 reopen 进设置），不再只 activate；图标隐藏时「图标样式」标签也变淡；brand-icons.swift 注明彩色菜单栏图标按同样的留白 / 主体 / 超椭圆裁。0.2.0 未发布，更新日志 0.2.0 追加两条，不改版本号。
+- 2026-09-29 体检后新增第 9 批（用户原话「加个新功能，就是可以隐藏状态栏的图标」「状态栏的图标可以展示彩色和现在这种形式，彩色就是现在的 app 的应用图标」，并给了截图说明彩色 = 程序坞 / 访达里那张完整的 App 图标；按推荐）：M1 设置 › 通用新增「菜单栏」组，「在菜单栏显示图标」默认开，关掉只是 `NSStatusItem.isVisible = false`，不确认、不弹岛；隐藏后再打开一次 App（访达 / 启动器）走 `applicationShouldHandleReopen` 回设置，启动器内置动作补「退出 Lm Tools」（菜单里的退出改成同一个 `MenuExtra.quit`）；behavior 没有 `.removalAllowed`，不做反向同步。M2「图标样式」单色（默认，模板剪影）/ 彩色（App 图标 1024 px 大图裁掉留白和阴影、只留主体，预先画成 16 pt @1x / @2x，不用 16 / 32 px 简化剪影）；分段控件塞不进图，改在左边放 1:1 实时预览。评审修复：「退出 Lm Tools」同分时排在系统命令和 App 后面（`LauncherMatch.priority` 按条目算）、不记使用；同 bundle id 另一份拷贝被打开时对旧实例的包再 open 一次（发 reopen 进设置），不再只 activate；图标隐藏时「图标样式」标签也变淡；brand-icons.swift 注明彩色菜单栏图标按同样的留白 / 主体 / 超椭圆裁。0.2.0 未发布，更新日志 0.2.0 追加两条，不改版本号。
 - 2026-09-29 体检后新增第 10 批（承接 2026-09-28 体检拍板「全部按推荐」；用户原话「启动器的上下箭头切换存在 bug，列表不会跟随滚动，剪切板历史记录就不存在这个 bug，这个是不是可以改成通用的方法呢」，按推荐）：列表选中跟随滚动抽成 `Shell/ListReveal.swift`，剪贴板、启动器、翻译历史共用——纯函数 `ListReveal.target(top:bottom:visible:coveredTop:inset:)`（被挡住才滚；往上顶对齐减去要让出来的高度，往下底对齐再留一格内缩，离顶不到两倍内缩回 0）+ `RevealsSelection`（接管 `.scrollPosition`、记可见区、key 变了按调用方的前缀和区间滚，曲线跟 `selectionMotion`）；启动器和翻译历史去掉 `ScrollViewReader.scrollTo(id)` 和行上滚动用的 `.id`（LazyVStack 未实例化的行滚不准，就是用户报告的根源），回到一组第一行连分组标题一起露出，启动器新结果时「露出第 0 行」就是回到顶部、文件结果后续批次保留选中时露出那行；剪贴板行为不变（吸顶标题 24 照旧让出来）。实现时的取舍：启动器 / 翻译历史往上滚时顶上留和底下一样的内缩（6 / 10），上下对称；屏外实测快速连按时 SwiftUI 会吞掉上一段滚动动画末尾发的 `scrollTo`（新目标写进了 `ScrollPosition`、列表停在旧目标，12 个窗口里 3 个停在半路），所以看不看得见按上次滚动的终点判断，滚动停下来还没到目标时补滚一次（只补一次；用户拖动 / 滚轮时放弃），剪贴板一起受益。评审修复：`ScrollPosition` 的 `@State` 在面板上、列表会被空状态换掉，列表消失时复位（不然重建的列表停在旧 y、选中的第一行看不见，屏外探针 launcher-follow-reset 先复现再验证）；待滚目标只在 `ScrollPosition` 还等于自己写进去的值时算数（用户滚动、剪贴板换列表回顶都会换掉它，不再按旧终点判断、也不补滚拉回去），目标就是当前位置时不发原地 `scrollTo`（不然待滚目标清不掉，之后用滚轮滚开再按键会被当成看得见）。
 - 2026-09-29 体检后新增第 11 批（承接 2026-09-28 体检拍板「全部按推荐」；用户原话「目前我使用的是 macOS 15，但是 macOS 26、27 是液态玻璃效果，我们需要适配吗」，拍板「现在按设计规范先写好」，只加 26 起才生效的分支、15 上完全不变，升级到 26 后再实测微调）：按 mac-whisker §1 原则 4、§2 皮肤表的 26 列，Panel（`OverlayPanel`：剪贴板、启动器、翻译、两个 ⌘Y）和有材质的 HUD（`HUDBar`：截图工具栏两段放进 `NSGlassEffectContainerView`、样式托盘、HUD 菜单、钉图圆钮与百分比；`ScrollCaptureHUD` 改成 NSView 包材质；尺寸胶囊 `SizeField` 零件搬进玻璃的 contentView；常驻缩略图 `hudSkin` 用 SwiftUI `glassEffect`）在 `#available(macOS 26, *)` 里换 `NSGlassEffectView`，内容进 contentView、不画自绘描边 / Rim / HUD 阴影，HUD 玻璃 darkAqua；降低透明度的 0.9 不透明底只留给 15；提示、放大镜信息卡 26 上仍是填充（遮罩 Canvas 里的 CALayer，换玻璃要另写布局，ponytail 写明）。评审修复：栏宽 / HUD 菜单行边距 / 钉图圆钮按钮边长改从 `HUDBar.materialInset` 算（26 铺满后不再偏 0.5–1 pt）；钉图两个圆钮、常驻缩略图的按钮各进一个玻璃容器（相邻玻璃互相取样不到）；工具栏 / 托盘 / HUD 菜单 / 尺寸胶囊还没合进同一个容器，ponytail 写在 `SelectionView.makeBars`；`ScrollCaptureHUD` 15 分支把圆角裁切、描边、rim 挪回毛玻璃自己的图层（和改前同构）；玻璃的 contentView 设自动缩放掩码；规则里「窗口阴影只有一层」改成待 26 实测；Island 纯黑、系统皮肤自动、`.icon` 等 26 实机（D12）。验证：改前改后截图自检逐文件比对无差异，26 手测清单写进 §12「体检后新增：macOS 26 手测」；不改更新日志（15 上看不到变化）。
 - 2026-09-29 体检后新增第 12 批（承接 2026-09-28 体检拍板「全部按推荐」；用户原话「浏览器书签与历史缺少 Safari 浏览器，然后我们还支持了自动检测安装的浏览器吗，怎么提示，还没安装」，拍板「加 Safari + 只列装了的」）：浏览器表一处定义（`Launcher/Browsers.swift`：Safari、Chrome（含 Beta / Dev / Canary）、Edge（含 Beta / Dev / Canary）、Arc、Brave、Firefox、Vivaldi、Opera、Chromium），设置 › 启动器只列装了的（出现 / 设置窗变 key 时重查），每家一行 16 pt App 图标 + 名字 + 书签开关，开着时缩进一行「也搜浏览历史」；Safari 要完全磁盘访问权限（没授权橙字 +「去授权…」+ 说明，读失败不弹框，授权后重新变 key 就读到），默认关；Firefox 书签和历史都克隆后 sqlite3 进程外读；Chromium 系多配置同一套、网站图标从开着的 Chromium 系各家取（Safari / Firefox 图标库不读）；偏好换成 `launcherBrowserBookmarks` / `launcherBrowserHistory` 两个 id 列表，`Prefs.migrate` 搬旧键、删旧键；克隆连 -wal 一起。PLAN §10 不迁清单划掉「Safari / Firefox 书签」；0.2.0 更新日志里浏览历史那条改写（不改版本号）。
