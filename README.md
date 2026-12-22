@@ -228,15 +228,3 @@ windows/                 # Windows 原生版（C# + WinUI 3，开发中）
 ```
 
 开发约定见 [AGENTS.md](./AGENTS.md)，各模块规范见 [.claude/skills/](./.claude/skills/)。
-
-## 致谢
-
-- 本项目基于 YyAdnBug 的开源项目（MIT）二次开发，感谢原作者
-
-- 便签的交互和数值参考了 [Noty](https://github.com/aimen08/noty)（MIT），代码全部自己重写
-- 触控板手势的识别改写自 [Trackpad Edges](https://github.com/Jiao77/trackpad-edges)（MIT），按本仓库的写法重写
-- 状态屏的动画表情来自 [Microsoft Fluent Emoji Animated](https://github.com/microsoft/fluentui-emoji-animated)（MIT）
-
-## 友情链接
-
-- 这里面的人说话好听又帅，都是大佬。[LinuxDo](https://linux.do)
